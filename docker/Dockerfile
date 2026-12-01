@@ -29,7 +29,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && install -D -m 0755 target/release/proxyx /out/proxyx \
     && install -D -m 0755 target/release/proxyx-intercept /out/proxyx-intercept
 
-FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS runtime
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS runtime
 # openssl and curl are used by the dev compose stack (CA generation, health checks);
 # libssl3 is linked by the control plane's Kafka client.
 RUN apt-get update \
