@@ -140,6 +140,10 @@ impl Hot {
         if creates > 0 {
             incr_px(&mut pipe, &hour_key(provider, at), creates, HOUR_KEY_TTL);
         }
+        // redis 1.x rejects an empty pipeline; a zero add writes nothing.
+        if pipe.is_empty() {
+            return Ok(());
+        }
         self.pipe(&pipe).await
     }
 

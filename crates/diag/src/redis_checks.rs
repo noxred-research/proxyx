@@ -209,7 +209,11 @@ async fn read(url: &str) -> redis::RedisResult<Found> {
     let pong: String = redis::cmd("PING").query_async(&mut conn).await?;
     let ping = t.elapsed();
     if pong != "PONG" {
-        return Err((redis::ErrorKind::ResponseError, "PING did not answer PONG").into());
+        return Err((
+            redis::ErrorKind::UnexpectedReturnType,
+            "PING did not answer PONG",
+        )
+            .into());
     }
     let info: String = redis::cmd("INFO").query_async(&mut conn).await?;
     let before = now_micros();

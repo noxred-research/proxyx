@@ -939,7 +939,7 @@ async fn redis_manager_recovers_after_its_transparent_bridge_disconnects() {
 
     let (_process, url) = redis_server().await;
     let client = redis::Client::open(url.as_str()).unwrap();
-    let (host, port) = match &client.get_connection_info().addr {
+    let (host, port) = match &client.get_connection_info().addr() {
         redis::ConnectionAddr::Tcp(host, port) => (host.clone(), *port),
         _ => panic!("Redis reconnect regression requires a plaintext TCP PROXYX_TEST_REDIS_URL"),
     };

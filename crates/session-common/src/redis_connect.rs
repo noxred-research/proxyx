@@ -55,9 +55,9 @@ async fn manager_with(client: redis::Client, timeout: Duration) -> Result<Connec
     // round per try, and a longer round is a longer window before a capture
     // is dropped.
     let config = ConnectionManagerConfig::new()
-        .set_connection_timeout(timeout)
-        .set_response_timeout(timeout)
-        .set_max_delay(RECONNECT_MAX_DELAY_MS);
+        .set_connection_timeout(Some(timeout))
+        .set_response_timeout(Some(timeout))
+        .set_max_delay(Duration::from_millis(RECONNECT_MAX_DELAY_MS));
     // The manager's own connection timeout covers the TCP connect; the setup
     // exchange after it has no bound of its own, so a peer that accepts and
     // then stays silent would hang the start. Allow a few attempts, no more.
@@ -290,8 +290,7 @@ mod tests {
         let started = Instant::now();
         let err = manager_with(client, Duration::from_millis(300))
             .await
-            .err()
-            .expect("a silent peer must not connect");
+            .expect_err("a silent peer must not connect");
         assert!(err.to_string().contains("did not answer"), "{err:#}");
         assert!(started.elapsed() < Duration::from_secs(5));
     }
