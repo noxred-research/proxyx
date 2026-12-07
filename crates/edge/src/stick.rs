@@ -114,7 +114,16 @@ impl StickMap {
             let work = async {
                 let connection = self
                     .connection
-                    .get_or_try_init(|| redis::aio::ConnectionManager::new(client.clone()))
+                    .get_or_try_init(|| {
+                        // redis 1.x bounds each reply (500 ms) and connect (1 s) by default; the
+                        // operator's `stick.redis.timeout` around this whole call is the bound.
+                        redis::aio::ConnectionManager::new_with_config(
+                            client.clone(),
+                            redis::aio::ConnectionManagerConfig::new()
+                                .set_connection_timeout(None)
+                                .set_response_timeout(None),
+                        )
+                    })
                     .await
                     .map_err(|e| format!("stick.redis connect: {e}"))?;
                 let mut connection = connection.clone();

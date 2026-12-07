@@ -46,8 +46,8 @@ async fn manager(client: redis::Client) -> Result<ConnectionManager> {
 }
 
 async fn manager_with(client: redis::Client, timeout: Duration) -> Result<ConnectionManager> {
-    // redis-rs hands `factor` to a backoff whose first delay is one second and
-    // whose ceiling is one minute, so unconfigured the manager waits up to a
+    // redis-rs backs reconnects off from a first delay (redis 1.x: 100 ms, pinned to the
+    // one second of 0.32 here) up to a ceiling of one minute, so unconfigured the manager waits up to a
     // minute between reconnect attempts and a restarted Redis stays
     // unreachable (and every call that waits on the reconnect stays blocked)
     // for over a minute. Capped, each attempt is one to two seconds apart.
@@ -57,6 +57,7 @@ async fn manager_with(client: redis::Client, timeout: Duration) -> Result<Connec
     let config = ConnectionManagerConfig::new()
         .set_connection_timeout(Some(timeout))
         .set_response_timeout(Some(timeout))
+        .set_min_delay(Duration::from_secs(1))
         .set_max_delay(Duration::from_millis(RECONNECT_MAX_DELAY_MS));
     // The manager's own connection timeout covers the TCP connect; the setup
     // exchange after it has no bound of its own, so a peer that accepts and
@@ -140,7 +141,13 @@ async fn resolve_master(cfg: &SentinelUrl) -> Result<(String, u16)> {
     for host in &cfg.hosts {
         let attempt = async {
             let client = redis::Client::open(format!("{}://{host}", cfg.scheme()))?;
-            let mut conn = client.get_multiplexed_async_connection().await?;
+            let mut conn = client
+                .get_multiplexed_async_connection_with_config(
+                    &redis::AsyncConnectionConfig::new()
+                        .set_connection_timeout(None)
+                        .set_response_timeout(None),
+                )
+                .await?;
             let addr: Vec<String> = redis::cmd("SENTINEL")
                 .arg("get-master-addr-by-name")
                 .arg(&cfg.master_name)

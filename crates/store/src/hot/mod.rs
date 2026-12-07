@@ -242,6 +242,7 @@ impl Hot {
             .set_connection_timeout(Some(timeout))
             .set_response_timeout(Some(timeout))
             .set_number_of_retries(RECONNECT_RETRIES)
+            .set_min_delay(Duration::from_secs(1))
             .set_max_delay(Duration::from_millis(RECONNECT_MAX_DELAY_MS));
         let conn = ConnectionManager::new_with_config(client, config).await?;
         Ok(Self {

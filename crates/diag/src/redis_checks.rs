@@ -202,9 +202,19 @@ struct Found {
     remote_micros: i64,
 }
 
+/// redis 1.x gives each connection a 500 ms reply and 1 s connect bound by default; the check's own
+/// `timeout` is the bound, as it was with 0.32.
+fn unbounded() -> redis::AsyncConnectionConfig {
+    redis::AsyncConnectionConfig::new()
+        .set_connection_timeout(None)
+        .set_response_timeout(None)
+}
+
 async fn read(url: &str) -> redis::RedisResult<Found> {
     let client = redis::Client::open(url)?;
-    let mut conn = client.get_multiplexed_async_connection().await?;
+    let mut conn = client
+        .get_multiplexed_async_connection_with_config(&unbounded())
+        .await?;
     let t = Instant::now();
     let pong: String = redis::cmd("PING").query_async(&mut conn).await?;
     let ping = t.elapsed();
@@ -245,7 +255,9 @@ pub async fn redis_stream(url: &str, key: &str, max_len: u64, timeout: Duration)
     let start = Instant::now();
     let run = async {
         let client = redis::Client::open(url)?;
-        let mut conn = client.get_multiplexed_async_connection().await?;
+        let mut conn = client
+            .get_multiplexed_async_connection_with_config(&unbounded())
+            .await?;
         let exists: bool = redis::cmd("EXISTS").arg(key).query_async(&mut conn).await?;
         if !exists {
             return Ok::<Option<u64>, redis::RedisError>(None);
