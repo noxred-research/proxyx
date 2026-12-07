@@ -376,7 +376,10 @@ mod tests {
         let leaf_key = rcgen::KeyPair::generate().unwrap();
         let leaf = rcgen::CertificateParams::new(vec!["localhost".into()])
             .unwrap()
-            .signed_by(&leaf_key, ca, key)
+            .signed_by(
+                &leaf_key,
+                &rcgen::Issuer::from_ca_cert_der(ca.der(), key).unwrap(),
+            )
             .unwrap();
         Arc::new(
             ServerConfig::builder()
