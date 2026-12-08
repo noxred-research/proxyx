@@ -1099,13 +1099,13 @@ mod tests {
 
         let rcgen::CertifiedKey {
             cert: certificate,
-            key_pair,
+            signing_key,
         } = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
         let dir = std::env::temp_dir().join(format!("proxyx-rabbit-tls-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (cert, key) = (dir.join("client.pem"), dir.join("client.key"));
         std::fs::write(&cert, certificate.pem()).unwrap();
-        std::fs::write(&key, key_pair.serialize_pem()).unwrap();
+        std::fs::write(&key, signing_key.serialize_pem()).unwrap();
         let mut c = RabbitMqConfig::new("amqps://localhost/%2f");
         c.tls = Some(TlsConfig {
             ca_cert: None,

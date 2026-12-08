@@ -90,7 +90,8 @@ impl Ca {
         params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
         params.use_authority_key_identifier_extension = true;
         validity(&mut params);
-        let cert = params.signed_by(&key, &self.cert, &self.key)?;
+        let issuer = rcgen::Issuer::from_ca_cert_der(self.cert.der(), &self.key)?;
+        let cert = params.signed_by(&key, &issuer)?;
         Ok((CertificateDer::from(cert.der().to_vec()), key))
     }
 }

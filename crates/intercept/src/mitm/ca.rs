@@ -1,8 +1,9 @@
 //! Certificate Authority for MITM certificate generation.
 
 use anyhow::{Context, Result};
+use base64::Engine as _;
 use dashmap::DashMap;
-use rcgen::{CertificateParams, KeyPair};
+use rcgen::{CertificateParams, Issuer, KeyPair};
 use rustls::pki_types::{CertificateDer, PrivatePkcs8KeyDer};
 use rustls::sign::CertifiedKey;
 use std::sync::Arc;
@@ -16,10 +17,10 @@ const EVICTION_AGE: Duration = Duration::from_secs(3600);
 
 /// Certificate Authority for generating MITM certificates.
 pub struct CertificateAuthority {
-    /// CA certificate (for signing child certs)
-    ca_cert: rcgen::Certificate,
-    /// CA key pair
-    ca_key: KeyPair,
+    /// The CA certificate exactly as received (DER), for [`cert_pem`](Self::cert_pem).
+    ca_cert_der: Vec<u8>,
+    /// The CA as the issuer of child certificates: its subject, key usages and signing key.
+    issuer: Issuer<'static, KeyPair>,
     /// Cache of fully-built rustls CertifiedKeys: hostname -> (key, last_access).
     /// Repeat handshakes to a cached SNI do zero keygen/parse — just an Arc clone.
     cache: DashMap<String, CachedCert>,
@@ -34,27 +35,20 @@ struct CachedCert {
 impl CertificateAuthority {
     /// Create CA from DER-encoded certificate and PKCS8 key received from orchestrator.
     ///
-    /// This reconstructs the CA Certificate by parsing the params from the DER
-    /// and re-self-signing with the provided key.
+    /// The issuer name, key usages and key identifier method are read from the DER certificate;
+    /// child certificates are signed with the provided key.
     pub fn from_der(cert_der: &[u8], key_der: &[u8]) -> Result<Self> {
         let ca_key = KeyPair::try_from(key_der).context("parse CA key from DER")?;
 
-        // Parse CA params from the existing certificate
         let cert_der_ref = CertificateDer::from(cert_der.to_vec());
-        let ca_params =
-            CertificateParams::from_ca_cert_der(&cert_der_ref).context("parse CA cert from DER")?;
-
-        // Re-create the Certificate object by self-signing with the same key
-        // This is necessary because rcgen::Certificate cannot be deserialized directly
-        let ca_cert = ca_params
-            .self_signed(&ca_key)
-            .context("re-create CA certificate")?;
+        let issuer =
+            Issuer::from_ca_cert_der(&cert_der_ref, ca_key).context("parse CA cert from DER")?;
 
         tracing::info!("loaded CA from orchestrator");
 
         Ok(Self {
-            ca_cert,
-            ca_key,
+            ca_cert_der: cert_der.to_vec(),
+            issuer,
             cache: DashMap::new(),
         })
     }
@@ -66,7 +60,15 @@ impl CertificateAuthority {
 
     /// Get the CA certificate in PEM format.
     pub fn cert_pem(&self) -> String {
-        self.ca_cert.pem()
+        let body = base64::engine::general_purpose::STANDARD.encode(&self.ca_cert_der);
+        let mut pem = String::from("-----BEGIN CERTIFICATE-----\n");
+        for line in body.as_bytes().chunks(64) {
+            // base64 output is ASCII.
+            pem.push_str(std::str::from_utf8(line).unwrap_or_default());
+            pem.push('\n');
+        }
+        pem.push_str("-----END CERTIFICATE-----\n");
+        pem
     }
 
     /// Get or generate a fully-built `rustls::sign::CertifiedKey` for the given
@@ -170,7 +172,7 @@ impl CertificateAuthority {
         let key_pair = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256)?;
 
         // Sign with CA
-        let cert = params.signed_by(&key_pair, &self.ca_cert, &self.ca_key)?;
+        let cert = params.signed_by(&key_pair, &self.issuer)?;
 
         tracing::debug!(%hostname, "generated MITM certificate");
 
@@ -182,5 +184,39 @@ impl CertificateAuthority {
             .map_err(|e| anyhow::anyhow!("parse signing key for {hostname}: {e:?}"))?;
 
         Ok(CertifiedKey::new(vec![cert_der], signing_key))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustls::pki_types::pem::PemObject as _;
+
+    fn test_ca() -> (rcgen::Certificate, KeyPair) {
+        let key = KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let mut params = CertificateParams::default();
+        params.is_ca = rcgen::IsCa::Ca(rcgen::BasicConstraints::Unconstrained);
+        params.distinguished_name = rcgen::DistinguishedName::new();
+        params
+            .distinguished_name
+            .push(rcgen::DnType::CommonName, "ProxyX CA test");
+        (params.self_signed(&key).unwrap(), key)
+    }
+
+    #[test]
+    fn cert_pem_is_the_loaded_certificate() {
+        let (cert, key) = test_ca();
+        let ca = CertificateAuthority::from_der(cert.der(), &key.serialize_der()).unwrap();
+        let parsed = CertificateDer::from_pem_slice(ca.cert_pem().as_bytes()).unwrap();
+        assert_eq!(parsed.as_ref(), cert.der().as_ref());
+    }
+
+    #[test]
+    fn a_leaf_is_issued_for_the_requested_host() {
+        let (cert, key) = test_ca();
+        let ca = CertificateAuthority::from_der(cert.der(), &key.serialize_der()).unwrap();
+        let leaf = ca.get_cert("example.test").unwrap();
+        assert_eq!(leaf.cert.len(), 1);
+        assert_ne!(leaf.cert[0].as_ref(), cert.der().as_ref());
     }
 }
