@@ -11,7 +11,7 @@ An open-source Rust proxy platform for pools, sessions and traffic capture.
 
 Lease pooled residential, ISP, datacenter and mobile IPs through one gateway, and route, inspect and record the traffic of authorized sessions, on infrastructure you control.
 
-[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE) [![CI](https://github.com/noxred-research/proxyx/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/noxred-research/proxyx/actions/workflows/ci.yml) [![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-informational)](CHANGELOG.md) [![Rust 1.100.0](https://img.shields.io/badge/rust-1.100.0-orange?logo=rust)](rust-toolchain.toml) [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md) [![Security policy](https://img.shields.io/badge/security-policy-informational?logo=github)](SECURITY.md)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE) [![CI](https://github.com/noxred-research/proxyx/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/noxred-research/proxyx/actions/workflows/ci.yml) [![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-informational)](CHANGELOG.md) [![Rust 1.100.0](https://img.shields.io/badge/rust-1.100.0-orange?logo=rust)](rust-toolchain.toml) [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md) [![Security policy](https://img.shields.io/badge/security-policy-informational?logo=github)](SECURITY.md)
 
 [What it is](#what-is-proxyx) · [Features](#features) · [Architecture](#architecture) · [Quick start](#quick-start) · [Roles](#roles) · [Configuration](#configuration) · [Integrations](#integrations) · [Observability](#observability) · [Responsible use](#responsible-use-and-security) · [Docs](#documentation)
 
@@ -20,7 +20,7 @@ Lease pooled residential, ISP, datacenter and mobile IPs through one gateway, an
 > [!IMPORTANT]
 > **Authorized use only.** ProxyX is built for operating proxy infrastructure you own or are permitted to operate, and for inspecting traffic whose owner has consented. It is not for evading a site's protections, for abusing third-party services, or for intercepting anyone else's traffic. See [Responsible use and security](#responsible-use-and-security).
 
-> **Status:** pre-1.0 (0.2.0). Interfaces, configuration keys and database schemas can still change between minor versions, and the [changelog](CHANGELOG.md) lists what changed. The distribution is this repository and tagged source releases; no prebuilt binaries, images or crates.io packages are published, so build them from source or with the provided [Dockerfile](docker/Dockerfile).
+> **Status:** pre-1.0 (0.3.0). Interfaces, configuration keys and database schemas can still change between minor versions, and the [changelog](CHANGELOG.md) lists what changed. The distribution is this repository and tagged source releases; no prebuilt binaries, images or crates.io packages are published, so build them from source or with the provided [Dockerfile](docker/Dockerfile).
 
 ## What is ProxyX
 
