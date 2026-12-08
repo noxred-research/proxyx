@@ -156,7 +156,13 @@ impl RedisStreamConsumer {
         let conn = match self.blocking_conn.as_mut() {
             Some(c) => c,
             None => {
-                let c = self.client.get_multiplexed_async_connection().await?;
+                // redis 1.x answers within 500 ms by default; this connection waits out a
+                // 5 s `BLOCK`, so it takes no response timeout (as with 0.32).
+                let config = redis::AsyncConnectionConfig::new().set_response_timeout(None);
+                let c = self
+                    .client
+                    .get_multiplexed_async_connection_with_config(&config)
+                    .await?;
                 self.blocking_conn = Some(c);
                 self.blocking_conn.as_mut().unwrap()
             }
