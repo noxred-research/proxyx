@@ -86,7 +86,7 @@ x-control-env: &control-env
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     environment:
       POSTGRES_USER: proxyx
       POSTGRES_PASSWORD: proxyx
