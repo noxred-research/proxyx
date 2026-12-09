@@ -145,7 +145,7 @@ redis = { version = "1.8", features = ["tokio-comp", "connection-manager", "toki
 lapin = { version = "4", default-features = false, features = ["tokio", "rustls", "rustls--aws_lc_rs", "rustls-native-certs"] }
 futures-util = "0.3"
 rskafka = { version = "0.6", features = ["transport-tls"] }
-rdkafka = { version = "0.39", features = ["ssl", "tokio", "zstd"] }
+rdkafka = { version = "0.40", features = ["ssl", "tokio", "zstd"] }
 
 # Object storage (traffic view exports)
 aws-config = { version = "1", features = ["behavior-version-latest"] }
