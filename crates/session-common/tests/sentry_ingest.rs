@@ -71,12 +71,16 @@ fn run(
 }
 
 fn emit_records() {
-    tracing::warn!("crumb-warn");
+    tracing::warn!(peer = "amqp://px:hunter2@mq:5672/%2f", "crumb-warn");
     tracing::info!("crumb-info");
     tracing::debug!("crumb-debug");
     let span = tracing::info_span!("work-span");
     let _entered = span.enter();
-    tracing::error!("the-error");
+    tracing::error!(
+        error = ?"connect to redis://px:hunter2@cache:6379/0 failed",
+        tags.broker = "redis://px:hunter2@cache:6379/0",
+        "the-error"
+    );
 }
 
 #[test]
@@ -103,6 +107,14 @@ fn events_breadcrumbs_and_sample_rates_reach_the_ingest() {
         "WARN and INFO are breadcrumbs on the event: {all}"
     );
     assert!(!all.contains("crumb-debug"), "DEBUG is ignored: {all}");
+    assert!(
+        !all.contains("hunter2"),
+        "URL credentials never leave the process: {all}"
+    );
+    assert!(
+        all.contains("\"broker\":\"redis://px:***@cache:6379/0\""),
+        "tag value keeps the host: {all}"
+    );
     assert!(all.contains("\"release\":\"9.9.9\""), "release: {all}");
     assert!(
         all.contains("\"environment\":\"staging\""),

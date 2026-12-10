@@ -3,7 +3,10 @@
 //! A connection URL may carry a password (`redis://user:secret@host/0`, the
 //! documented ACL form, `amqp://user:secret@host`, `http://user:secret@ch:8123`)
 //! or a token in the query. Anything that names a URL in a log line, an error
-//! or a report goes through [`url`] first.
+//! or a report goes through [`url`] first; error reports and free text that
+//! may quote one go through [`text`].
+
+use std::borrow::Cow;
 
 /// Placeholder that replaces a secret.
 const MASK: &str = "***";
@@ -61,6 +64,53 @@ pub fn url(url: &str) -> String {
     out
 }
 
+/// Characters that end a URL inside free text.
+const URL_END: [char; 6] = ['"', '\'', '\\', '<', '>', '`'];
+
+/// `text` with every URL in it passed through [`url`]: a message, an error
+/// chain or a log field that quotes a connection URL loses its credentials,
+/// the rest stays. A URL runs from its scheme to the next white space, quote,
+/// backslash, angle bracket or backtick. Text without a credential comes back
+/// borrowed.
+pub fn text(text: &str) -> Cow<'_, str> {
+    let mut out: Option<String> = None;
+    let mut done = 0;
+    let mut search = 0;
+    while let Some(found) = text[search..].find("://") {
+        let separator = search + found;
+        search = separator + 3;
+        let scheme_len = text[..separator]
+            .bytes()
+            .rev()
+            .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
+            .count();
+        if scheme_len == 0 {
+            continue;
+        }
+        let start = separator - scheme_len;
+        let end = search
+            + text[search..]
+                .find(|c: char| c.is_whitespace() || URL_END.contains(&c))
+                .unwrap_or(text.len() - search);
+        search = end;
+        let found_url = &text[start..end];
+        let masked = url(found_url);
+        if masked != found_url {
+            let out = out.get_or_insert_with(|| String::with_capacity(text.len()));
+            out.push_str(&text[done..start]);
+            out.push_str(&masked);
+            done = end;
+        }
+    }
+    match out {
+        Some(mut out) => {
+            out.push_str(&text[done..]);
+            Cow::Owned(out)
+        }
+        None => Cow::Borrowed(text),
+    }
+}
+
 /// The path, query and fragment, with secret query values masked.
 fn push_tail(out: &mut String, tail: &str) {
     let Some((path, query)) = tail.split_once('?') else {
@@ -99,7 +149,9 @@ fn is_secret_param(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::url;
+    use std::borrow::Cow;
+
+    use super::{text, url};
 
     #[test]
     fn the_password_of_the_user_info_is_masked() {
@@ -161,5 +213,45 @@ mod tests {
     fn no_secret_survives_in_any_part() {
         let out = url("redis://user:hunter2@h/0?token=hunter2&x=1");
         assert!(!out.contains("hunter2"), "{out}");
+    }
+
+    #[test]
+    fn urls_inside_text_are_masked_and_the_rest_stays() {
+        for (input, expected) in [
+            (
+                "connect to redis://px:s3cret@10.0.0.1:6379/0 failed",
+                "connect to redis://px:***@10.0.0.1:6379/0 failed",
+            ),
+            (
+                r#"{"url":"amqp://u:p@mq/%2f","n":1}"#,
+                r#"{"url":"amqp://u:***@mq/%2f","n":1}"#,
+            ),
+            (
+                r#"Err(\"http://tok@h:1/x?token=a\")"#,
+                r#"Err(\"http://***@h:1/x?token=***\")"#,
+            ),
+            (
+                "a rediss://:s@c:6380 b http://h:80/p?key=k end",
+                "a rediss://:***@c:6380 b http://h:80/p?key=*** end",
+            ),
+            // an unescaped `@` in the password must not leak its tail
+            ("redis://u:a@b:c@host/1", "redis://u:***@host/1"),
+            // multi-byte text around and inside the user info
+            ("ü http://üser:pä@höst/ ü", "ü http://üser:***@höst/ ü"),
+        ] {
+            assert_eq!(text(input), expected, "{input}");
+        }
+    }
+
+    #[test]
+    fn text_without_a_credential_comes_back_borrowed() {
+        for input in [
+            "nothing to hide",
+            "http://host:80/a@b",
+            "mail me at a@b.test, see ://x@y",
+            "",
+        ] {
+            assert!(matches!(text(input), Cow::Borrowed(_)), "{input}");
+        }
     }
 }

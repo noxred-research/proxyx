@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 
 use sentry::ClientInitGuard;
-use sentry::protocol::{Event, Value};
+use sentry::protocol::{Context, Event, Value};
 use serde::Deserialize;
 
 use crate::secret::Secret;
@@ -26,14 +26,17 @@ fn redact_value(value: &mut Value) {
     }
 }
 
-/// Hide URL credentials in everything a log record put on a Sentry event
-///: the message, exception texts, breadcrumbs and extra fields.
+/// Hide URL credentials in everything a log record put on a Sentry event:
+/// the message, log-entry parameters, exception texts, breadcrumbs, tags,
+/// extra fields and the custom contexts, where `tracing` fields (such as
+/// `error = ?err`) land.
 fn scrub(mut event: Event<'static>) -> Option<Event<'static>> {
     if let Some(message) = &mut event.message {
         redact(message);
     }
     if let Some(entry) = &mut event.logentry {
         redact(&mut entry.message);
+        entry.params.iter_mut().for_each(redact_value);
     }
     for exception in &mut event.exception.values {
         if let Some(value) = &mut exception.value {
@@ -45,6 +48,12 @@ fn scrub(mut event: Event<'static>) -> Option<Event<'static>> {
             redact(message);
         }
         crumb.data.values_mut().for_each(redact_value);
+    }
+    event.tags.values_mut().for_each(redact);
+    for context in event.contexts.values_mut() {
+        if let Context::Other(fields) = context {
+            fields.values_mut().for_each(redact_value);
+        }
     }
     event.extra.values_mut().for_each(redact_value);
     Some(event)
@@ -170,6 +179,15 @@ mod tests {
         event
             .extra
             .insert("upstream".into(), Value::String(url.into()));
+        event.logentry = Some(sentry::protocol::LogEntry {
+            message: "dial %s".into(),
+            params: vec![Value::String(url.into())],
+        });
+        event.tags.insert("proxy".into(), url.to_owned());
+        event.contexts.insert(
+            "Rust Tracing Fields".into(),
+            Context::Other([("error".to_owned(), Value::String(format!("Err({url})")))].into()),
+        );
 
         let scrubbed = scrub(event).expect("event is kept");
         let text = format!("{scrubbed:?}");
