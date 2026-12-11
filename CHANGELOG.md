@@ -6,9 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-11
+
 ### Fixed
 
 - Sentry events from the session proxy and the control plane no longer carry URL credentials: a message, error text, breadcrumb, tag or `tracing` field that quotes `redis://`, `amqp://` or `http://` with `user:pass@` is masked before the event is sent. The pool gateway's scrubber now covers tags, log-entry parameters and the custom contexts, where `tracing` fields such as `error = ?err` land, instead of only the message, exceptions, breadcrumbs and extra fields.
+- **Yanked crates in the lockfile.** `ecdsa` 0.17.0 to 0.17.1 and `serde`, `serde_core` and `serde_derive` 1.0.229 to 1.0.230: `cargo deny` (`advisories.yanked = deny`) failed on `main` because those releases were yanked. A lockfile-only change; the workspace builds with `--locked`, and no manifest, `deny.toml` or workflow changed.
+
+### Changed
+
+- **Development Compose stack: PostgreSQL 18 to 19** (`docker/docker-compose.yml`, `postgres:19`). The `postgres-data` volume is mounted at `/var/lib/postgresql`, and the 18+ images keep the data in a major-version directory (`/var/lib/postgresql/18/docker`, now `19/docker`). The 19 image refuses to start on a volume that holds 18 data (exit code 1, `there appears to be PostgreSQL data in: /var/lib/postgresql/18/docker`), so `docker compose up` does not come up for an existing stack until the data is moved. This affects only a Compose stack that keeps its `proxyx_postgres-data` volume; a first start, a source build and any external PostgreSQL are unaffected. Either start with a fresh database (`docker compose -f docker/docker-compose.yml down`, then `docker volume rm proxyx_postgres-data`; this drops the data of the pool and control databases and keeps the secrets, CA and ClickHouse volumes), or upgrade the data first with `pg_upgrade` or a dump and restore against the 18 image. The CI service containers stay on PostgreSQL 18, and the README quick start now says PostgreSQL 19.
+- Dependencies: `rdkafka` 0.39.0 to 0.40.0 (`rdkafka-sys` 4.11.1, which bundles librdkafka 2.16.0, was 2.12.1). The `rdkafka` requirement in the workspace `Cargo.toml` is now `0.40`; no code change.
+- Dependencies: the `cargo-minor-patch` group of 7 updates (`toml` 1.2.3, `http` 1.6.0, `boring` and `tokio-boring` 5.6.1, `sha2` 0.11.3, `aws-config` 1.13.4 and `ipnet` 2.12.3; lockfile only), `httpx` 0.28.1 to 0.29.0 in the prober test requirements (`prober/requirements-test.txt`, still hash-pinned; httpx 0.29 needs Python 3.10, the prober already requires 3.12), the `rust` builder image digest in `docker/Dockerfile` (still `1.100.0-bookworm`, pinned by digest) and `taiki-e/install-action` v2.90.8 to v2.90.12 in the CI and security workflows (still pinned to the commit SHA).
 
 ## [0.3.0] - 2026-12-08
 
@@ -230,7 +239,8 @@ First public release.
 - TCP keepalive cannot be set on Redis sockets with the pinned client library; Redis calls are bounded by timeouts instead.
 - No binaries, container images or crates.io packages are published; build from source.
 
-[Unreleased]: https://github.com/noxred-research/proxyx/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/noxred-research/proxyx/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/noxred-research/proxyx/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/noxred-research/proxyx/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/noxred-research/proxyx/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/noxred-research/proxyx/releases/tag/v0.1.0
