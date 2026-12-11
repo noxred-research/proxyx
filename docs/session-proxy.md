@@ -512,7 +512,7 @@ Sources, lowest priority first: `./intercept.toml` (or `/etc/proxyx/intercept.to
 | `network.*` | see [configuration.md](configuration.md#session-proxy-network-options) | timeouts, HTTP keep-alive, DNS cache, egress retries, TCP keepalive |
 | `breaker.*` | see [Upstream circuit breaker](#upstream-circuit-breaker) and [configuration.md](configuration.md#session-proxy-network-options) | per-upstream circuit breaker; `breaker.enabled = false` turns it off |
 | `health.*` | see [Health and readiness](#health-and-readiness) and [configuration.md](configuration.md#session-proxy-network-options) | readiness checks and drain notice |
-| `sentry.dsn`, `sentry.environment`, `sentry.release`, `sentry.sample_rate`, `sentry.traces_sample_rate` | unset / 1.0 / 0.0 | error reporting is off without a DSN |
+| `sentry.dsn`, `sentry.environment`, `sentry.release`, `sentry.sample_rate`, `sentry.traces_sample_rate` | unset / 1.0 / 0.0 | error reporting is off without a DSN; URL credentials (`redis://user:pass@host`) are masked in every event field |
 
 Logging uses `RUST_LOG` (default `info`); `PROXYX_LOG_JSON=1` switches to JSON lines; `OTEL_ENABLED=true` turns on OTLP traces.
 

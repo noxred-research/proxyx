@@ -72,12 +72,16 @@ fn run(
 }
 
 fn emit_records() {
-    tracing::warn!("crumb-warn");
+    tracing::warn!(peer = "socks5://px:hunter2@10.0.0.9:1080", "crumb-warn");
     tracing::info!("crumb-info");
     tracing::debug!("crumb-debug");
     let span = tracing::info_span!("work-span");
     let _entered = span.enter();
-    tracing::error!("the-error");
+    tracing::error!(
+        error = ?"dial http://px:hunter2@10.0.0.9:8080 failed",
+        tags.upstream = "http://px:hunter2@proxy:8080",
+        "the-error"
+    );
 }
 
 #[test]
@@ -104,6 +108,14 @@ fn events_breadcrumbs_and_sample_rates_reach_the_ingest() {
         "WARN and INFO are breadcrumbs on the event: {all}"
     );
     assert!(!all.contains("crumb-debug"), "DEBUG is ignored: {all}");
+    assert!(
+        !all.contains("hunter2"),
+        "URL credentials never leave the process: {all}"
+    );
+    assert!(
+        all.contains("\"upstream\":\"http://***@proxy:8080\""),
+        "tag value keeps the host: {all}"
+    );
     assert!(all.contains("\"release\":\"9.9.9\""), "release: {all}");
     assert!(
         all.contains("\"environment\":\"staging\""),

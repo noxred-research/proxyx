@@ -100,6 +100,8 @@ Clients choose per lease with the username options `ttl` (session lifetime, boun
 | `sentry.sample_rate` | `PROXYX_POOL_SENTRY__SAMPLE_RATE` | `1.0` | Share of error events sent, 0.0 to 1.0. |
 | `sentry.traces_sample_rate` | `PROXYX_POOL_SENTRY__TRACES_SAMPLE_RATE` | `0.0` | Share of transactions sent, 0.0 to 1.0. Traces go to OpenTelemetry. |
 
+Error events never carry URL credentials: the password in `scheme://user:pass@host` is masked in the message, exception texts, breadcrumbs, tags, extra fields and `tracing` fields before an event leaves the process. Sentry stays off without a DSN, and `send_default_pii` is off.
+
 The base URLs must be `http://` or `https://` origins. Only a benchmark or an isolated environment with a stand-in service changes them.
 
 The gateway publishes readiness only after its first configuration snapshot and successful binding of CONNECT, SOCKS5, probe and control API listeners. A bind failure stops startup without reporting ready.
@@ -232,7 +234,7 @@ Clients trust the certificate that the control plane serves, so the control plan
 
 ### `[sentry]`
 
-`dsn`, `environment`, `release`, `sample_rate` (default `1.0`) and `traces_sample_rate` (default `0.0`), with the same meaning as for the pool gateway. Variables: `PROXYX_INTERCEPT_SENTRY__DSN` and so on.
+`dsn`, `environment`, `release`, `sample_rate` (default `1.0`) and `traces_sample_rate` (default `0.0`), with the same meaning as for the pool gateway, including the masking of URL credentials in events. Variables: `PROXYX_INTERCEPT_SENTRY__DSN` and so on.
 
 ### `[kafka]`
 

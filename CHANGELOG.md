@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- Sentry events from the session proxy and the control plane no longer carry URL credentials: a message, error text, breadcrumb, tag or `tracing` field that quotes `redis://`, `amqp://` or `http://` with `user:pass@` is masked before the event is sent. The pool gateway's scrubber now covers tags, log-entry parameters and the custom contexts, where `tracing` fields such as `error = ?err` land, instead of only the message, exceptions, breadcrumbs and extra fields.
+
 ## [0.3.0] - 2026-12-08
 
 ### Added
