@@ -289,13 +289,3 @@ If ProxyX saves you time, a star helps others find it.
 ProxyX is licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). If you run a modified version as a network service, the license requires you to offer its source to the users of that service. Third-party material is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ProxyX is built and intended for authorized security research and testing only (see [Responsible use and security](#responsible-use-and-security)); this is a project policy and does not change the license.
-
-### Project owners
-
-ProxyX is owned and maintained by:
-
-- [Noxtica](https://noxtica.com)
-- [NoxRed Security Research](https://noxred.ai)
-- [ProxyX](https://proxyx.dev)
-- [Kaan Keskin](https://www.linkedin.com/in/keskinkaan/)
-- [Onur Yalcin](https://www.linkedin.com/in/imonuryalcin/)
