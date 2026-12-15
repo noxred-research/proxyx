@@ -10,7 +10,7 @@
 # Base images are pinned by manifest-list digest; Dependabot proposes the digests (.github/dependabot.yml).
 # The builder tag matches rust-toolchain.toml: cargo installs the version that file names, so
 # change the file and the tag together.
-FROM rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS builder
+FROM rust:1.100.1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS builder
 # cmake, clang and perl build BoringSSL (the session proxy's upstream TLS stack);
 # librdkafka needs libssl-dev, libsasl2-dev and zlib; protoc is vendored by the workspace.
 RUN apt-get update \
