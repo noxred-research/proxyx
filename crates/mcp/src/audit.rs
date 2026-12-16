@@ -332,42 +332,34 @@ pub struct Verification {
     pub broken: Option<(u64, String)>,
 }
 
-/// Recompute every hash of the log at `path` and check the links.
-///
-/// # Errors
-/// When the file cannot be read.
-pub fn verify(path: &Path) -> io::Result<Verification> {
-    let file = File::open(path)?;
-    let mut prev = GENESIS.to_owned();
-    let mut expected_seq = 0_u64;
-    let mut entries = 0_u64;
-    for (index, line) in io::BufReader::new(file).lines().enumerate() {
-        let line_no = index as u64 + 1;
-        let line = line?;
-        if line.trim().is_empty() {
-            continue;
+/// The running state of a hash-chain check: what the next record must link to.
+struct Chain {
+    prev: String,
+    seq: u64,
+}
+
+impl Chain {
+    fn new() -> Self {
+        Self {
+            prev: GENESIS.to_owned(),
+            seq: 0,
         }
-        let broken = |reason: &str| {
-            Ok(Verification {
-                entries,
-                broken: Some((line_no, reason.to_owned())),
-            })
-        };
-        let Ok(value) = serde_json::from_str::<Value>(&line) else {
-            return broken("not valid JSON");
-        };
-        expected_seq += 1;
-        if value["seq"].as_u64() != Some(expected_seq) {
-            return broken("sequence number out of order (a line is missing or moved)");
+    }
+
+    /// Check `value` as the next record and advance. The reason is a fixed text.
+    fn accept(&mut self, value: &Value) -> Result<(), &'static str> {
+        let next = self.seq + 1;
+        if value["seq"].as_u64() != Some(next) {
+            return Err("sequence number out of order (a line is missing or moved)");
         }
-        if value["prev"].as_str() != Some(prev.as_str()) {
-            return broken("does not link to the previous entry");
+        if value["prev"].as_str() != Some(self.prev.as_str()) {
+            return Err("does not link to the previous entry");
         }
         let text = |key: &str| value[key].as_str().unwrap_or("").to_owned();
         let recomputed = entry_hash(
-            expected_seq,
+            next,
             &text("ts"),
-            &prev,
+            &self.prev,
             &text("phase"),
             &text("tool"),
             &text("outcome"),
@@ -379,29 +371,303 @@ pub fn verify(path: &Path) -> io::Result<Verification> {
             value["engagement"].as_str().unwrap_or(""),
         );
         if value["hash"].as_str() != Some(recomputed.as_str()) {
-            return broken("the entry's hash does not match its content (edited)");
+            return Err("the entry's hash does not match its content (edited)");
         }
-        prev = recomputed;
-        entries += 1;
+        self.prev = recomputed;
+        self.seq = next;
+        Ok(())
+    }
+}
+
+/// Recompute every hash of the log at `path` and check the links.
+///
+/// # Errors
+/// When the file cannot be read.
+pub fn verify(path: &Path) -> io::Result<Verification> {
+    let file = File::open(path)?;
+    let mut chain = Chain::new();
+    for (index, line) in io::BufReader::new(file).lines().enumerate() {
+        let line_no = index as u64 + 1;
+        let line = line?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let reason = match serde_json::from_str::<Value>(&line) {
+            Ok(value) => match chain.accept(&value) {
+                Ok(()) => continue,
+                Err(reason) => reason,
+            },
+            Err(_) => "not valid JSON",
+        };
+        return Ok(Verification {
+            entries: chain.seq,
+            broken: Some((line_no, reason.to_owned())),
+        });
     }
     Ok(Verification {
-        entries,
+        entries: chain.seq,
         broken: None,
     })
 }
+
+/// The most bytes of audit log `summarize` reads. The log is streamed, so this bounds time, not
+/// memory; rotate a log that outgrows it.
+pub const MAX_SUMMARY_FILE_BYTES: u64 = 1024 * 1024 * 1024;
+
+/// The longest record `summarize` accepts: the window the writer scans for the chain tail.
+pub const MAX_SUMMARY_RECORD_BYTES: u64 = 1024 * 1024;
+
+/// Limits of one `summarize` run.
+#[derive(Debug, Clone, Copy)]
+pub struct SummaryLimits {
+    pub max_file_bytes: u64,
+    pub max_record_bytes: u64,
+}
+
+impl Default for SummaryLimits {
+    fn default() -> Self {
+        Self {
+            max_file_bytes: MAX_SUMMARY_FILE_BYTES,
+            max_record_bytes: MAX_SUMMARY_RECORD_BYTES,
+        }
+    }
+}
+
+/// Records by phase. The members are fixed: a phase this version does not write counts as
+/// `other`, and no recorded text becomes a key.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct PhaseCounts {
+    pub intent: u64,
+    pub result: u64,
+    pub model: u64,
+    pub evidence: u64,
+    pub other: u64,
+}
+
+/// Records by outcome, with fixed members like [`PhaseCounts`].
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct OutcomeCounts {
+    pub ok: u64,
+    pub error: u64,
+    pub refused: u64,
+    pub dry_run: u64,
+    pub pending_approval: u64,
+    pub intent: u64,
+    pub other: u64,
+}
+
+/// Byte totals of a summary.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct SummaryBytes {
+    /// The log size the summary covers, in bytes.
+    pub file: u64,
+    /// The bytes of the verified records, without their line ends.
+    pub records: u64,
+    /// The longest verified record.
+    pub largest_record: u64,
+}
+
+/// The duration the verified records carry.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct SummaryDuration {
+    /// Records that carry a `duration_ms`.
+    pub records: u64,
+    /// Their sum, in milliseconds (saturating).
+    pub total: u64,
+}
+
+/// The sizes `model` records carry for calls to an external model.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct SummaryModel {
+    /// `model` records that carry both byte counts as numbers.
+    pub records: u64,
+    /// Their request bytes, summed (saturating).
+    pub input_bytes: u64,
+    /// Their response bytes, summed (saturating).
+    pub output_bytes: u64,
+}
+
+/// Whether the whole log verified.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct SummaryIntegrity {
+    pub verified: bool,
+    /// The first line that could not be verified. The counts cover the lines before it.
+    pub broken_line: Option<u64>,
+    /// A fixed explanation, never recorded text.
+    pub reason: Option<&'static str>,
+}
+
+/// A content-free summary of an audit log: counts and sizes of the records that verified. It
+/// holds no tool, caller, argument, detail, change, engagement or time value.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Summary {
+    pub records: u64,
+    pub bytes: SummaryBytes,
+    pub phases: PhaseCounts,
+    pub outcomes: OutcomeCounts,
+    pub duration_ms: SummaryDuration,
+    pub model: SummaryModel,
+    pub integrity: SummaryIntegrity,
+}
+
+impl Summary {
+    fn count(&mut self, value: &Value, length: u64) {
+        self.records += 1;
+        self.bytes.records = self.bytes.records.saturating_add(length);
+        self.bytes.largest_record = self.bytes.largest_record.max(length);
+        let phases = &mut self.phases;
+        match value["phase"].as_str() {
+            Some("intent") => phases.intent += 1,
+            Some("result") => phases.result += 1,
+            Some("model") => phases.model += 1,
+            Some("evidence") => phases.evidence += 1,
+            _ => phases.other += 1,
+        }
+        let outcomes = &mut self.outcomes;
+        match value["outcome"].as_str() {
+            Some("ok") => outcomes.ok += 1,
+            Some("error") => outcomes.error += 1,
+            Some("refused") => outcomes.refused += 1,
+            Some("dry_run") => outcomes.dry_run += 1,
+            Some("pending_approval") => outcomes.pending_approval += 1,
+            Some("intent") => outcomes.intent += 1,
+            _ => outcomes.other += 1,
+        }
+        if let Some(ms) = value["duration_ms"].as_u64() {
+            self.duration_ms.records += 1;
+            self.duration_ms.total = self.duration_ms.total.saturating_add(ms);
+        }
+        // only two numbers of a model record's arguments are read; nothing else in them is
+        if value["phase"].as_str() == Some("model")
+            && let (Some(input), Some(output)) = (
+                value["arguments"]["input_bytes"].as_u64(),
+                value["arguments"]["output_bytes"].as_u64(),
+            )
+        {
+            let model = &mut self.model;
+            model.records += 1;
+            model.input_bytes = model.input_bytes.saturating_add(input);
+            model.output_bytes = model.output_bytes.saturating_add(output);
+        }
+    }
+
+    fn broken(mut self, line: u64, reason: &'static str) -> Self {
+        self.integrity = SummaryIntegrity {
+            verified: false,
+            broken_line: Some(line),
+            reason: Some(reason),
+        };
+        self
+    }
+}
+
+/// Summarize the audit log at `path` with the default limits.
+///
+/// # Errors
+/// See [`summarize_with`].
+pub fn summarize(path: &Path) -> io::Result<Summary> {
+    summarize_with(path, SummaryLimits::default())
+}
+
+/// Verify the hash chain of the log at `path` while counting its records, in one bounded pass
+/// with no network access. The log is read up to the size it had when the pass began, under a
+/// shared lock held only to read that size, so a concurrent writer is never blocked while the
+/// file is read and a half-written record is never seen. Counting stops at the first record
+/// that does not verify or exceeds `max_record_bytes`; the summary then says where and why, and
+/// counts only the records before it. An empty log verifies with zero counts.
+///
+/// # Errors
+/// When the path is not a regular file, the file cannot be read, or it is larger than
+/// `max_file_bytes`.
+pub fn summarize_with(path: &Path, limits: SummaryLimits) -> io::Result<Summary> {
+    // a named pipe or device would block or never end
+    if !std::fs::metadata(path)?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the audit log is not a regular file",
+        ));
+    }
+    let file = File::open(path)?;
+    file.lock_shared()?;
+    let metadata = file.metadata();
+    file.unlock()?;
+    let metadata = metadata?;
+    if !metadata.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the audit log is not a regular file",
+        ));
+    }
+    let length = metadata.len();
+    if length > limits.max_file_bytes {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!(
+                "the audit log is larger than the summary limit of {} bytes",
+                limits.max_file_bytes
+            ),
+        ));
+    }
+    let mut summary = Summary {
+        bytes: SummaryBytes {
+            file: length,
+            ..SummaryBytes::default()
+        },
+        integrity: SummaryIntegrity {
+            verified: true,
+            ..SummaryIntegrity::default()
+        },
+        ..Summary::default()
+    };
+    let mut reader = io::BufReader::new(file.take(length));
+    let mut chain = Chain::new();
+    let mut line = Vec::new();
+    let mut line_no = 0_u64;
+    loop {
+        line.clear();
+        let read = (&mut reader)
+            .take(limits.max_record_bytes.saturating_add(1))
+            .read_until(b'\n', &mut line)?;
+        if read == 0 {
+            return Ok(summary);
+        }
+        line_no += 1;
+        let terminated = line.last() == Some(&b'\n');
+        if !terminated && read as u64 > limits.max_record_bytes {
+            return Ok(summary.broken(line_no, "record is larger than the summary limit"));
+        }
+        let record_bytes = (read - usize::from(terminated)) as u64;
+        let Ok(text) = std::str::from_utf8(&line) else {
+            return Ok(summary.broken(line_no, "not valid JSON"));
+        };
+        if text.trim().is_empty() {
+            continue;
+        }
+        let Ok(value) = serde_json::from_str::<Value>(text) else {
+            return Ok(summary.broken(line_no, "not valid JSON"));
+        };
+        if let Err(reason) = chain.accept(&value) {
+            return Ok(summary.broken(line_no, reason));
+        }
+        summary.count(&value, record_bytes);
+    }
+}
+
+#[cfg(test)]
+mod summary_tests;
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn temp(name: &str) -> PathBuf {
+    pub(super) fn temp(name: &str) -> PathBuf {
         let dir =
             std::env::temp_dir().join(format!("proxyx-mcp-audit-{name}-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).expect("temp dir");
         dir.join("audit.jsonl")
     }
 
-    fn caller() -> Caller {
+    pub(super) fn caller() -> Caller {
         Caller {
             transport: "stdio",
             client_name: Some("tester".into()),

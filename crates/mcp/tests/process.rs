@@ -162,12 +162,6 @@ async fn operator_commands_approve_reject_check_and_audit() {
     assert_eq!(report["roles"]["overall"], "ok");
     assert!(!String::from_utf8_lossy(&check.stdout).contains(ADMIN));
 
-    let verified = run(vec!["audit", "--verify"]).await;
-    assert!(
-        verified.status.success(),
-        "{}",
-        String::from_utf8_lossy(&verified.stderr)
-    );
     let tools = run(vec!["tools"]).await;
     let list: Value = serde_json::from_slice(&tools.stdout).expect("tools JSON");
     assert!(
@@ -176,6 +170,37 @@ async fn operator_commands_approve_reject_check_and_audit() {
             .expect("tools")
             .iter()
             .any(|t| t["tool"] == "set_org_rate_limit" && t["listed"] == true)
+    );
+    check_audit_commands(run).await;
+}
+
+async fn check_audit_commands<F>(run: impl Fn(Vec<&'static str>) -> F)
+where
+    F: Future<Output = std::process::Output>,
+{
+    let verified = run(vec!["audit", "--verify"]).await;
+    assert!(
+        verified.status.success(),
+        "{}",
+        String::from_utf8_lossy(&verified.stderr)
+    );
+    let summary = run(vec!["audit", "--summary"]).await;
+    assert!(
+        summary.status.success(),
+        "{}",
+        String::from_utf8_lossy(&summary.stderr)
+    );
+    let summary: Value = serde_json::from_slice(&summary.stdout).expect("summary JSON");
+    assert!(summary["records"].as_u64().unwrap_or(0) >= 1);
+    assert_eq!(summary["integrity"]["verified"], true);
+    assert!(summary["phases"]["result"].as_u64().unwrap_or(0) >= 1);
+    assert!(summary.get("entries").is_none() && summary.get("tools").is_none());
+    assert!(
+        !run(vec!["audit", "--summary", "--verify"])
+            .await
+            .status
+            .success(),
+        "--summary does not combine with the other audit options"
     );
 }
 

@@ -8,6 +8,7 @@
 //! proxyx mcp check                        load the configuration and probe the backends
 //! proxyx mcp tools                        list every tool and why it is listed or not
 //! proxyx mcp audit [--verify] [--tail N]  show or verify the audit log
+//! proxyx mcp audit --summary              count the log's records, bytes and outcomes
 //! ```
 
 use std::io::{BufRead as _, Write as _};
@@ -90,6 +91,9 @@ pub enum McpCommand {
         /// Show the last N entries.
         #[arg(long, default_value_t = 0)]
         tail: usize,
+        /// Verify the hash chain and print record, byte and outcome counts, no content.
+        #[arg(long, conflicts_with_all = ["verify", "tail"])]
+        summary: bool,
     },
 }
 
@@ -141,7 +145,11 @@ pub async fn run(args: McpArgs) -> anyhow::Result<()> {
         }
         Some(McpCommand::Check) => check(config, path).await,
         Some(McpCommand::Tools) => list_tools(config),
-        Some(McpCommand::Audit { verify, tail }) => audit_command(&config, *verify, *tail),
+        Some(McpCommand::Audit {
+            verify,
+            tail,
+            summary,
+        }) => audit_command(&config, *verify, *tail, *summary),
     }
 }
 
@@ -372,8 +380,18 @@ fn list_tools(config: Config) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn audit_command(config: &Config, verify: bool, tail: usize) -> anyhow::Result<()> {
+fn audit_command(config: &Config, verify: bool, tail: usize, summary: bool) -> anyhow::Result<()> {
     let path = config.audit_path();
+    if summary {
+        let report = audit::summarize(&path)
+            .with_context(|| format!("cannot summarize {}", path.display()))?;
+        print_json(&serde_json::to_value(&report)?);
+        if let (Some(line), Some(reason)) = (report.integrity.broken_line, report.integrity.reason)
+        {
+            bail!("the audit log cannot be verified at line {line}: {reason}");
+        }
+        return Ok(());
+    }
     if verify {
         let report =
             audit::verify(&path).with_context(|| format!("cannot read {}", path.display()))?;

@@ -212,22 +212,36 @@ pub fn redact_body(text: &str) -> String {
     redact_text(text)
 }
 
+fn sensitive_pair(map: &serde_json::Map<String, Value>) -> bool {
+    map.get("name")
+        .and_then(Value::as_str)
+        .is_some_and(|name| is_sensitive_header(name.trim()))
+}
+
+fn mask_member(name: &str, member: &Value, paired: bool) -> bool {
+    if member.is_null() || member.is_boolean() {
+        return false;
+    }
+    (paired && name == "value")
+        || is_secret_name(name)
+        || (matches!(name, "session" | "session_id")
+            && member
+                .as_str()
+                .is_some_and(|text| uuid::Uuid::parse_str(text).is_ok()))
+}
+
 /// Redact all prompt data, without the one-time-reveal exemptions used for tool output.
 pub fn redact_prompt_value(value: &mut Value) {
     match value {
         Value::Object(map) => {
+            let paired = sensitive_pair(map);
             for (name, member) in map {
                 if matches!(
                     name.as_str(),
                     "headers" | "request_headers" | "response_headers"
                 ) {
                     redact_headers(member);
-                } else if (matches!(name.as_str(), "session" | "session_id")
-                    && member
-                        .as_str()
-                        .is_some_and(|text| uuid::Uuid::parse_str(text).is_ok()))
-                    || (is_secret_name(name) && !member.is_null() && !member.is_boolean())
-                {
+                } else if mask_member(name, member, paired) {
                     *member = Value::String(REDACTED.to_owned());
                 } else {
                     redact_prompt_value(member);
@@ -278,6 +292,7 @@ const TEXT_ONLY: [&str; 4] = [
 pub fn redact_value(value: &mut Value) {
     match value {
         Value::Object(map) => {
+            let paired = sensitive_pair(map);
             for (name, member) in map.iter_mut() {
                 if name == REVEALED {
                     continue;
@@ -286,12 +301,7 @@ pub fn redact_value(value: &mut Value) {
                     redact_text_only(member);
                     continue;
                 }
-                if (matches!(name.as_str(), "session" | "session_id")
-                    && member
-                        .as_str()
-                        .is_some_and(|text| uuid::Uuid::parse_str(text).is_ok()))
-                    || (is_secret_name(name) && !member.is_null() && !member.is_boolean())
-                {
+                if mask_member(name, member, paired) {
                     *member = Value::String(REDACTED.to_owned());
                 } else {
                     redact_value(member);
@@ -315,6 +325,9 @@ pub fn redacted(value: &Value) -> Value {
     redact_value(&mut copy);
     copy
 }
+
+#[cfg(test)]
+mod structured_pairs;
 
 #[cfg(test)]
 mod tests {

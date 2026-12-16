@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `proxyx mcp audit --summary` prints a content-free summary of the MCP audit log: record count, byte totals, counts by phase and outcome with fixed members, the summed duration, and the summed request and response bytes of external model calls. It verifies the hash chain in the same pass, counts only the records before the first line that fails, exits non-zero then, and refuses a log over 1 GiB, a record over 1 MiB or a path that is not a regular file. See [docs/mcp.md](docs/mcp.md#audit-summary).
+
+### Fixed
+
+- MCP prompt and output redaction now recognize sensitive `name`/`value` records, including HAR-style header lists.
+
 ## [0.3.1] - 2026-12-11
 
 ### Fixed
