@@ -302,6 +302,7 @@ Session management handles are process-local. After restarting the MCP server, r
 | `proxyx mcp check` | Load the configuration, read every credential file and probe every backend |
 | `proxyx mcp tools` | List every tool and whether it is listed for this configuration |
 | `proxyx mcp audit [--verify] [--tail N]` | Show the log path, verify the hash chain, or show the last entries |
+| `proxyx mcp audit --summary` | Verify the hash chain and print record, byte and outcome counts without any recorded content |
 
 The approve and reject commands work on the state directory (`safety.state_dir`) of the server, so run them as the user that owns it, from another process than the agent's.
 
@@ -319,6 +320,28 @@ One JSON object per line, appended to `audit.path` (default `state_dir/audit.jso
 `phase` is `intent` (written before a mutation touches a backend), `result`, `model` (one call to an external model: endpoint alias, model id, prompt version, input and output bytes, duration, attempts and evidence ids, never the prompt) or `evidence` (what an analysis relied on: evidence ids, keyed digests and counts, never content). `outcome` is `ok`, `error`, `refused`, `dry_run` or `pending_approval`. Arguments are redacted before they are written. Each entry carries the hash of the previous one, so removing or editing a line breaks the chain; `proxyx mcp audit --verify` finds the first broken line. For stronger guarantees set the append-only attribute (`chattr +a`) or ship the file to a write-once store. The log records what the MCP server did, not what other credentials did: the gateway's own audit trail names this server through `X-Operator`.
 
 Independent MCP processes may share the audit path. Each append holds an operating-system file lock while it reads the current chain tail and writes the next entry, so stdio clients, an HTTP server and operator commands do not fork the hash chain.
+
+### Audit summary
+
+`proxyx mcp audit --summary` prints a content-free overview of the log, for capacity planning, retention checks and handing a status to someone who must not see the entries. It reads the local file only, makes no network call and is an operator command: no MCP tool or resource exposes it.
+
+```json
+{
+  "records": 6,
+  "bytes": {"file": 2210, "records": 2204, "largest_record": 391},
+  "phases": {"intent": 1, "result": 3, "model": 1, "evidence": 1, "other": 0},
+  "outcomes": {"ok": 2, "error": 1, "refused": 1, "dry_run": 0, "pending_approval": 0, "intent": 1, "other": 1},
+  "duration_ms": {"records": 3, "total": 13},
+  "model": {"records": 1, "input_bytes": 1200, "output_bytes": 300},
+  "integrity": {"verified": true, "broken_line": null, "reason": null}
+}
+```
+
+- **What it counts.** `records` is the number of verified records; `bytes.file` is the size of the log the summary covers, `bytes.records` the bytes of the verified records without their line ends and `largest_record` the longest one. `phases` and `outcomes` count records by those two fields. `duration_ms` sums the durations of the records that carry one. `model` sums the request and response byte counts of `model` records that carry both as numbers; this is the only place a record's `arguments` is read, and only those two numbers are.
+- **What it never shows.** No tool name, caller, argument, detail, change id, engagement, sequence number, hash or timestamp. Every member name is fixed: a phase or outcome this version does not write counts as `other` and its text is not echoed.
+- **Integrity.** The same hash-chain check as `--verify` runs in the same pass. At the first line that is not valid JSON, does not link or hash correctly, or is longer than 1 MiB (the window the writer scans for the chain tail), counting stops. The summary then carries `verified: false`, that line number and a fixed reason, counts only the records before it, and the command exits non-zero. An empty log verifies with zero counts. A missing log is an error; the command never creates one.
+- **Bounds.** The log is streamed in constant memory and read only up to the size it had when the command started, so a running server is neither blocked nor read mid-record. A log over 1 GiB is refused without being read: rotate it. A path that is not a regular file (a directory, a pipe) is refused.
+- **Options.** `--summary` does not combine with `--verify` or `--tail`.
 
 ## Capture analysis
 
