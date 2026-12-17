@@ -38,7 +38,7 @@ fn mcp_audit_review_is_dispatched_before_configuration_loads() {
     std::fs::write(
         &report,
         json!({
-            "schema_version": 1, "product": "proxyx", "records": 5, "bytes": 640,
+            "schema_version": 1, "product": "proxy", "records": 5, "bytes": 640,
             "ok": 3, "error": 1, "refused": 1, "other": 0,
         })
         .to_string(),
@@ -57,7 +57,7 @@ fn mcp_audit_review_is_dispatched_before_configuration_loads() {
     assert_eq!(
         value,
         json!({
-            "schema_version": 1, "product": "proxyx", "records": 5, "bytes": 640,
+            "schema_version": 1, "product": "proxy", "records": 5, "bytes": 640,
             "ok": 3, "error": 1, "refused": 1, "other": 0,
         })
     );
@@ -66,7 +66,7 @@ fn mcp_audit_review_is_dispatched_before_configuration_loads() {
     let output = proxyx(dir, &[review, report.as_os_str(), flag_report]);
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8(output.stdout).unwrap();
-    assert!(stdout.contains("Product: proxyx"), "{stdout}");
+    assert!(stdout.contains("Product: proxy"), "{stdout}");
     assert!(stdout.contains("Records: 5"), "{stdout}");
 
     // the other operator commands still need their configuration

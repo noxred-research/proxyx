@@ -29,7 +29,7 @@ impl Report<'_> {
             .into_iter()
             .try_fold(0_u64, u64::checked_add);
         if self.schema_version != 1
-            || !matches!(self.product, "crawlx" | "browserx" | "proxyx")
+            || !matches!(self.product, "crawler" | "browser" | "proxy")
             || self.bytes > 1 << 30
             || self.records > self.bytes
             || total != Some(self.records)
@@ -65,7 +65,7 @@ fn native(path: &Path) -> Result<Report<'static>, &'static str> {
     let other = records - ok - error - refused;
     Ok(Report {
         schema_version: 1,
-        product: "proxyx",
+        product: "proxy",
         records,
         bytes,
         ok,

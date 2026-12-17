@@ -1,12 +1,12 @@
 use super::*;
 
-const SAMPLE: &str = r#"{"schema_version":1,"product":"crawlx","records":10,"bytes":9100,"ok":1,"error":2,"refused":3,"other":4}"#;
+const SAMPLE: &str = r#"{"schema_version":1,"product":"crawler","records":10,"bytes":9100,"ok":1,"error":2,"refused":3,"other":4}"#;
 
 #[test]
 fn every_product_renders_the_same_facts_without_claiming_authenticity() -> Result<(), &'static str>
 {
-    for product in ["crawlx", "browserx", "proxyx"] {
-        let input = SAMPLE.replace("crawlx", product);
+    for product in ["crawler", "browser", "proxy"] {
+        let input = SAMPLE.replace("crawler", product);
         let counts = decode(input.as_bytes())?;
         assert_eq!(serde_json::to_string(&counts).map_err(|_| INVALID)?, input);
         let text = counts.explain();
@@ -21,7 +21,7 @@ fn every_product_renders_the_same_facts_without_claiming_authenticity() -> Resul
 #[test]
 fn reject_untrusted_labels_ambiguous_json_and_impossible_counts() {
     for (old, new) in [
-        ("crawlx", "untrusted"),
+        ("crawler", "untrusted"),
         ("\"schema_version\":1", "\"schema_version\":2"),
         ("\"ok\":1", "\"ok\":1,\"ok\":1"),
         ("\"ok\":1", r#""ok":1,"\u006fk":1"#),
@@ -51,7 +51,7 @@ fn reject_untrusted_labels_ambiguous_json_and_impossible_counts() {
         .replace("\"ok\":1", "\"ok\":18446744073709551615")
         .replace("\"error\":2", "\"error\":4");
     assert!(decode(overflow.as_bytes()).is_err());
-    assert!(decode(br#"[1,"crawlx",10,9100,1,2,3,4]"#).is_err());
+    assert!(decode(br#"[1,"crawler",10,9100,1,2,3,4]"#).is_err());
     assert!(decode(b"\xff").is_err());
 }
 
@@ -67,7 +67,7 @@ fn report_limit_includes_trailing_whitespace() {
 #[test]
 fn empty_input_is_not_an_empty_workload() -> Result<(), &'static str> {
     assert!(decode(b"").is_err());
-    let empty = br#"{"schema_version":1,"product":"proxyx","records":0,"bytes":0,"ok":0,"error":0,"refused":0,"other":0}"#;
+    let empty = br#"{"schema_version":1,"product":"proxy","records":0,"bytes":0,"ok":0,"error":0,"refused":0,"other":0}"#;
     assert!(
         decode(empty)?
             .explain()

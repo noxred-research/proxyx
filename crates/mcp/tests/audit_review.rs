@@ -116,7 +116,7 @@ fn native_log(scratch: &Scratch) -> PathBuf {
 #[test]
 fn report_review_runs_before_any_configuration_is_loaded() {
     let scratch = Scratch::new("report");
-    let input = scratch.file("report.json", report("crawlx", 10, 2048, [6, 2, 1, 1]));
+    let input = scratch.file("report.json", report("crawler", 10, 2048, [6, 2, 1, 1]));
 
     let output = scratch.review(&input, &["--report", "--json"]);
     assert!(output.status.success(), "{}", text(&output.stderr));
@@ -132,7 +132,7 @@ fn report_review_runs_before_any_configuration_is_loaded() {
     assert_eq!(
         value,
         json!({
-            "schema_version": 1, "product": "crawlx", "records": 10, "bytes": 2048,
+            "schema_version": 1, "product": "crawler", "records": 10, "bytes": 2048,
             "ok": 6, "error": 2, "refused": 1, "other": 1,
         })
     );
@@ -140,7 +140,7 @@ fn report_review_runs_before_any_configuration_is_loaded() {
     let output = scratch.review(&input, &["--report"]);
     assert!(output.status.success(), "{}", text(&output.stderr));
     let stdout = text(&output.stdout);
-    assert!(stdout.contains("Product: crawlx"), "{stdout}");
+    assert!(stdout.contains("Product: crawler"), "{stdout}");
     assert!(stdout.contains("Records: 10"), "{stdout}");
     assert_eq!(stdout.matches('\n').count(), stdout.lines().count());
     assert!(!stdout.ends_with("\n\n"));
@@ -153,7 +153,7 @@ fn report_review_runs_before_any_configuration_is_loaded() {
 #[test]
 fn report_review_accepts_at_the_limit_and_rejects_beyond_it() {
     let scratch = Scratch::new("limit");
-    let body = report("browserx", 4, 400, [4, 0, 0, 0]);
+    let body = report("browser", 4, 400, [4, 0, 0, 0]);
     let pad = |total: usize| format!("{body}{}", " ".repeat(total - body.len()));
     let at = scratch.file("at.json", pad(4096));
     let over = scratch.file("over.json", pad(4097));
@@ -181,7 +181,7 @@ fn native_review_matches_the_native_summary() {
     let value: Value = serde_json::from_str(&stdout).unwrap();
     let field = |name: &str| value[name].as_u64().unwrap();
     assert_eq!(value["schema_version"], 1);
-    assert_eq!(value["product"], "proxyx");
+    assert_eq!(value["product"], "proxy");
     assert_eq!(field("records"), 6);
     assert_eq!(field("records"), summary.records);
     assert_eq!(field("bytes"), summary.bytes.file);
@@ -194,7 +194,7 @@ fn native_review_matches_the_native_summary() {
     let output = scratch.review(&path, &[]);
     assert!(output.status.success(), "{}", text(&output.stderr));
     let stdout = text(&output.stdout);
-    assert!(stdout.contains("Product: proxyx"), "{stdout}");
+    assert!(stdout.contains("Product: proxy"), "{stdout}");
     assert!(stdout.contains("Records: 6"), "{stdout}");
     for output in [
         scratch.review(&path, &[]),
@@ -266,7 +266,7 @@ fn review_of_unavailable_input_fails_without_echoing_it() {
 #[test]
 fn report_review_rejects_anything_but_the_strict_projection() {
     let scratch = Scratch::new("strict");
-    let valid = report("proxyx", 3, 300, [1, 1, 0, 1]);
+    let valid = report("proxy", 3, 300, [1, 1, 0, 1]);
     let cases: Vec<(&str, String)> = vec![
         ("empty", String::new()),
         ("not_json", format!("{TEXT_SENTINEL} {valid}")),
@@ -288,7 +288,7 @@ fn report_review_rejects_anything_but_the_strict_projection() {
         ),
         ("unknown_product", report("nginx", 3, 300, [1, 1, 0, 1])),
         ("label_product", report(TEXT_SENTINEL, 3, 300, [1, 1, 0, 1])),
-        ("inconsistent_split", report("proxyx", 3, 300, [3, 1, 0, 1])),
+        ("inconsistent_split", report("proxy", 3, 300, [3, 1, 0, 1])),
         ("negative", valid.replace("\"records\":3", "\"records\":-3")),
         (
             "fractional",
@@ -325,7 +325,7 @@ fn report_review_rejects_anything_but_the_strict_projection() {
 #[test]
 fn report_flag_decides_the_input_format() {
     let scratch = Scratch::new("format");
-    let input = scratch.file("report.json", report("proxyx", 3, 300, [1, 1, 0, 1]));
+    let input = scratch.file("report.json", report("proxy", 3, 300, [1, 1, 0, 1]));
     // a portable report is not a native log
     let output = scratch.review(&input, &["--json"]);
     assert_refused_quietly(&scratch, &output, &[]);
