@@ -159,6 +159,7 @@ azure_storage_sas = "1"
 
 # Utilities
 async-trait = "0.1"
+tempfile = "3"
 uuid = { version = "1", features = ["v4", "v5", "v7", "serde"] }
 bytes = "1"
 dashmap = "6"

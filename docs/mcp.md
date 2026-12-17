@@ -194,7 +194,7 @@ A model cannot enable a capability, read a credential file, approve its own chan
 | `summarize_traffic` | R | control | Counts by host, method and status, error and rate-limit shares, slowest and largest, block-page suspects; an LLM narrative with `use_llm` |
 | `classify_block_page` | R | none | `challenge`, `forbidden`, `rate_limited` or `none` plus a `subtype`, evidence, `confidence_kind`, `abstained` and `detector_version`, for captures (`capture_id`, `capture_ids`) or a pasted response; the LLM judges only pages the rules cannot. It never writes: it returns the arguments of a separate `report_block_signal` call and whether repeated observations make it eligible |
 
-### Capture analysis
+## Capture analysis
 
 Listed only when `[analysis]` is enabled (and the control plane is configured). All are passive reads. See [Capture analysis](#capture-analysis) below and [ai.md](ai.md#passive-capture-analysis).
 
@@ -303,6 +303,7 @@ Session management handles are process-local. After restarting the MCP server, r
 | `proxyx mcp tools` | List every tool and whether it is listed for this configuration |
 | `proxyx mcp audit [--verify] [--tail N]` | Show the log path, verify the hash chain, or show the last entries |
 | `proxyx mcp audit --summary` | Verify the hash chain and print record, byte and outcome counts without any recorded content |
+| `proxyx mcp audit-review PATH [--report] [--json]` | Review one local audit file, or a portable report from ProxyX, CrawlX or BrowserX, offline: no configuration, secret or service is used |
 
 The approve and reject commands work on the state directory (`safety.state_dir`) of the server, so run them as the user that owns it, from another process than the agent's.
 
@@ -342,6 +343,28 @@ Independent MCP processes may share the audit path. Each append holds an operati
 - **Integrity.** The same hash-chain check as `--verify` runs in the same pass. At the first line that is not valid JSON, does not link or hash correctly, or is longer than 1 MiB (the window the writer scans for the chain tail), counting stops. The summary then carries `verified: false`, that line number and a fixed reason, counts only the records before it, and the command exits non-zero. An empty log verifies with zero counts. A missing log is an error; the command never creates one.
 - **Bounds.** The log is streamed in constant memory and read only up to the size it had when the command started, so a running server is neither blocked nor read mid-record. A log over 1 GiB is refused without being read: rotate it. A path that is not a regular file (a directory, a pipe) is refused.
 - **Options.** `--summary` does not combine with `--verify` or `--tail`.
+
+### Audit review
+
+`proxyx mcp audit-review PATH` prints a content-free review of one completed local file, for handing a status to someone who must not see the entries, and for comparing the three products on one fixed set of counters. It runs before the MCP configuration is loaded: it reads no `mcp.toml`, `PROXYX_MCP_CONFIG`, credential file or state directory, starts no listener and makes no network call. `--config`, `--transport` and `--bind` are accepted and ignored. Like `audit --summary` it is an operator command, not an MCP tool or resource, and it only reads the file: it never modifies or creates one.
+
+| Form | Input |
+|---|---|
+| `proxyx mcp audit-review PATH` | A native audit log. The summary of [`audit --summary`](#audit-summary) runs on it, and its counts are used only when the whole log verified. |
+| `proxyx mcp audit-review PATH --report` | A portable JSON report, written by this command with `--json` or by the matching command of CrawlX or BrowserX. |
+
+By default the output is text: `Product: proxy`, `Records: N`, `Bytes`, `OK`, `Error`, `Refused` and `Other` rows, a fixed note and the line `Origin and completeness: unknown.` With `--json` it is one compact JSON object and one line ending:
+
+```json
+{"schema_version":1,"product":"proxy","records":6,"bytes":2210,"ok":2,"error":1,"refused":1,"other":2}
+```
+
+- **Counters.** All members are fixed; every count is a non-negative integer. `product` is `crawler`, `browser` or `proxy`. For a native ProxyX log, `records` and `bytes` are the summary's `records` and `bytes.file`; `ok`, `error` and `refused` are its outcomes of those names. Every other verified record (`intent`, `dry_run`, `pending_approval` and any outcome this version does not write) counts as `other`, so `ok + error + refused + other` is always `records`. A record is one audit line, not a session, a request or transferred traffic, and `bytes` is the log size, not traffic.
+- **Native verification.** The command fails, with no counts at all, unless the log passes the same hash-chain check as `--verify`. It never prints the verified prefix of a broken log; use `audit --summary` to diagnose one. A chain that verifies proves the file is self-consistent, not who wrote it, and an intact prefix does not show that a suffix was not removed: the review says so (`Origin and completeness: unknown`) and does not infer authenticity from a checksum. The limits of `audit --summary` apply (a log over 1 GiB, a record over 1 MiB or a path that is not a regular file is refused).
+- **Empty and unavailable input.** An empty native log reviews as zero records, and the text says that this does not establish success of any workload. A missing, unreadable or non-regular file is an error, never an empty review.
+- **Portable report.** At most 4096 bytes, one JSON object, and nothing else: `schema_version` (only `1`), `product`, `records`, `bytes`, `ok`, `error`, `refused` and `other`, each once, with `ok + error + refused + other` equal to `records`, `records` at most `bytes` and `bytes` at most 1 GiB. A report with an unknown, duplicate or missing member, a negative, fractional, oversized or non-integer total, an unknown version or product, an inconsistent total or more than one document is refused before anything is printed. Free-text fields are not accepted, so an instruction-like extra member cannot reach the output. A report carries no timestamp, path, identifier or digest, and nothing in it is authenticated: treat it as a claim by whoever produced it.
+- **Errors.** A failure prints one fixed sentence to stderr and exits non-zero. It never quotes the path, the file or any parsed value. A command-line usage error is reported by the argument parser, which can name the offending argument.
+- **Privacy.** The output holds no tool name, caller, argument, detail, change id, engagement, hash, path or time. Counts can still show workload volume: keep the output under the access rules of the log it came from. Two reviews never share state, so counts of different files are never added up.
 
 ## Capture analysis
 

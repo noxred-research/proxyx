@@ -9,14 +9,16 @@
 //! proxyx mcp tools                        list every tool and why it is listed or not
 //! proxyx mcp audit [--verify] [--tail N]  show or verify the audit log
 //! proxyx mcp audit --summary              count the log's records, bytes and outcomes
+//! proxyx mcp audit-review PATH [--report] [--json]
+//!                                         offline review of one local audit file or portable report
 //! ```
 
 use std::io::{BufRead as _, Write as _};
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::{Context as _, bail};
+use anyhow::{Context as _, anyhow, bail};
 use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 use tokio::io::BufReader;
@@ -95,6 +97,18 @@ pub enum McpCommand {
         #[arg(long, conflicts_with_all = ["verify", "tail"])]
         summary: bool,
     },
+    /// Review one local audit file offline: counts only, no configuration, secrets or services.
+    AuditReview {
+        /// The audit file (or, with --report, the portable report) to review.
+        path: PathBuf,
+        /// Read a portable JSON report (at most 4096 bytes, from any ProxyX, CrawlX or BrowserX
+        /// review) instead of a native audit log.
+        #[arg(long)]
+        report: bool,
+        /// Print one compact JSON object instead of text.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 fn operator(by: Option<String>) -> String {
@@ -133,24 +147,46 @@ pub fn init_logging() {
 /// # Errors
 /// When the configuration is invalid, a credential file is unreadable, or the transport fails.
 pub async fn run(args: McpArgs) -> anyhow::Result<()> {
-    let (config, path) = Config::load(args.config.as_deref())?;
+    // Offline review must not load service configuration or credentials.
+    let load = || Config::load(args.config.as_deref());
     match &args.command {
-        None => serve(config, path, &args).await,
-        Some(McpCommand::Pending) => pending(&config),
+        Some(McpCommand::AuditReview { path, report, json }) => {
+            audit_review_command(path, *report, *json)
+        }
+        None => {
+            let (config, path) = load()?;
+            serve(config, path, &args).await
+        }
+        Some(McpCommand::Pending) => pending(&load()?.0),
         Some(McpCommand::Approve { id, yes, by, note }) => {
-            approve(&config, id, *yes, by.clone(), note.as_deref())
+            approve(&load()?.0, id, *yes, by.clone(), note.as_deref())
         }
         Some(McpCommand::Reject { id, by, note }) => {
-            reject(&config, id, by.clone(), note.as_deref())
+            reject(&load()?.0, id, by.clone(), note.as_deref())
         }
-        Some(McpCommand::Check) => check(config, path).await,
-        Some(McpCommand::Tools) => list_tools(config),
+        Some(McpCommand::Check) => {
+            let (config, path) = load()?;
+            check(config, path).await
+        }
+        Some(McpCommand::Tools) => list_tools(load()?.0),
         Some(McpCommand::Audit {
             verify,
             tail,
             summary,
-        }) => audit_command(&config, *verify, *tail, *summary),
+        }) => audit_command(&load()?.0, *verify, *tail, *summary),
     }
+}
+
+/// `proxyx mcp audit-review`: print the review, or fail with a fixed message that never quotes
+/// the path or the file.
+fn audit_review_command(path: &Path, report: bool, json: bool) -> anyhow::Result<()> {
+    let text =
+        crate::audit_review::render(path, report, json).map_err(|message| anyhow!(message))?;
+    let mut out = std::io::stdout().lock();
+    out.write_all(text.as_bytes())
+        .and_then(|()| out.write_all(b"\n"))
+        .and_then(|()| out.flush())
+        .map_err(|_| anyhow!("cannot write the review"))
 }
 
 async fn serve(config: Config, path: Option<PathBuf>, args: &McpArgs) -> anyhow::Result<()> {
