@@ -23,6 +23,7 @@
 
 pub mod analysis;
 pub mod audit;
+mod audit_review;
 pub mod backend;
 pub mod cli;
 pub mod config;

@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `proxyx mcp audit-review PATH [--report] [--json]` reviews one completed local MCP audit file offline, or with `--report` a portable report from ProxyX, CrawlX or BrowserX: `schema_version`, `product`, `records`, `bytes` and the `ok`, `error`, `refused` and `other` counts that add up to `records`, as text or one compact JSON object. It runs before the MCP configuration loads, so it needs no configuration, secret or service, uses the native summary and prints nothing unless the whole hash chain verified, accepts only a strict 4096-byte report, and fails with a fixed message that never quotes the path or the file. See [docs/mcp.md](docs/mcp.md#audit-review).
 - `proxyx mcp audit --summary` prints a content-free summary of the MCP audit log: record count, byte totals, counts by phase and outcome with fixed members, the summed duration, and the summed request and response bytes of external model calls. It verifies the hash chain in the same pass, counts only the records before the first line that fails, exits non-zero then, and refuses a log over 1 GiB, a record over 1 MiB or a path that is not a regular file. See [docs/mcp.md](docs/mcp.md#audit-summary).
 
 ### Fixed
