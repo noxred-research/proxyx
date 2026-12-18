@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-18
+
+Source release only. No binaries, container images or crates.io packages are published.
+
 ### Added
 
 - `proxyx mcp audit-review PATH [--report] [--json]` reviews one completed local MCP audit file offline, or with `--report` a portable report from ProxyX, CrawlX or BrowserX: `schema_version`, `product`, `records`, `bytes` and the `ok`, `error`, `refused` and `other` counts that add up to `records`, as text or one compact JSON object. It runs before the MCP configuration loads, so it needs no configuration, secret or service, uses the native summary and prints nothing unless the whole hash chain verified, accepts only a strict 4096-byte report, and fails with a fixed message that never quotes the path or the file. See [docs/mcp.md](docs/mcp.md#audit-review).
@@ -248,7 +252,8 @@ First public release.
 - TCP keepalive cannot be set on Redis sockets with the pinned client library; Redis calls are bounded by timeouts instead.
 - No binaries, container images or crates.io packages are published; build from source.
 
-[Unreleased]: https://github.com/noxred-research/proxyx/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/noxred-research/proxyx/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/noxred-research/proxyx/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/noxred-research/proxyx/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/noxred-research/proxyx/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/noxred-research/proxyx/compare/v0.1.0...v0.2.0
