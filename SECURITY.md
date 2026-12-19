@@ -8,10 +8,12 @@ We take the security of ProxyX and of the people who run it seriously. This page
 
 | Version | Supported |
 | --- | --- |
-| 0.3.x | Yes |
-| Earlier than 0.3.0 | No |
+| [Latest stable release](https://github.com/noxred-research/proxyx/releases/latest) | Yes |
+| Earlier releases | No |
 
-ProxyX is pre-1.0. Only the latest 0.3.x release receives security fixes. The distribution is the source repository and tagged source releases. No binaries, container images, hosted service or crates.io packages are published, so there are no other artifacts to patch. The [Dockerfile](docker/Dockerfile) and [Compose file](docker/docker-compose.yml) in this repository are for development: do not expose the Compose stack to a network you do not control.
+ProxyX is pre-1.0. Only the latest stable release receives security fixes. The distribution is the source repository and tagged source releases. No binaries, container images, hosted service or crates.io packages are published, so there are no other artifacts to patch. The [Dockerfile](docker/Dockerfile) and [Compose file](docker/docker-compose.yml) in this repository are for development: do not expose the Compose stack to a network you do not control.
+
+Release check: after publishing a stable release, verify the link above resolves to the intended tag and that its version matches the source archive and changelog.
 
 ### Automated security checks
 
