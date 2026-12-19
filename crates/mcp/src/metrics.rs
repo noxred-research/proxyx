@@ -1318,6 +1318,15 @@ weird{a="q\"uote\\n"} 1.5 1700000000
                     .map(|label| (*label).to_owned())
                     .collect();
                 assert_eq!(catalogued, expected, "{file}: {name}: label names differ");
+                for forbidden in [
+                    "org", "user", "host", "ip", "address", "target", "session", "url", "client",
+                    "id",
+                ] {
+                    assert!(
+                        !family.labels.contains(&forbidden),
+                        "{name} has label {forbidden}"
+                    );
+                }
                 assert!(
                     !documented_names.iter().any(|seen| seen == name),
                     "{name} is documented twice"

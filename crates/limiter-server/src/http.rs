@@ -194,3 +194,100 @@ pub fn render(registry: &Registry, stats: &Stats) -> String {
     );
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    /// A family as documented or as rendered: type, and label -> values. The
+    /// documented values come from the `**Labels:**` parentheses.
+    type Family = (String, BTreeMap<String, BTreeSet<String>>);
+
+    fn documented() -> BTreeMap<String, Family> {
+        let mut docs = BTreeMap::new();
+        let mut current: Option<String> = None;
+        for line in include_str!("../../../docs/metrics/limiter.md").lines() {
+            if let Some(name) = line
+                .strip_prefix("### `")
+                .and_then(|rest| rest.strip_suffix('`'))
+            {
+                current = Some(name.to_owned());
+                docs.insert(name.to_owned(), (String::new(), BTreeMap::new()));
+            } else if let (Some(kind), Some(name)) =
+                (line.strip_prefix("- **Type:** "), current.as_ref())
+            {
+                docs.get_mut(name).unwrap().0 = kind.to_owned();
+            } else if let (Some(text), Some(name)) =
+                (line.strip_prefix("- **Labels:**"), current.as_ref())
+            {
+                let labels = &mut docs.get_mut(name).unwrap().1;
+                let mut rest = text;
+                while let Some((_, after)) = rest.split_once('`') {
+                    let (label, after) = after.split_once('`').unwrap();
+                    let (values, after) = after
+                        .trim_start()
+                        .strip_prefix('(')
+                        .and_then(|r| r.split_once(')'))
+                        .expect("a limiter label documents its closed set");
+                    labels.insert(
+                        label.to_owned(),
+                        values.split(',').map(|v| v.trim().to_owned()).collect(),
+                    );
+                    rest = after;
+                }
+            }
+        }
+        docs
+    }
+
+    fn rendered() -> BTreeMap<String, Family> {
+        let registry = Registry::new(4, 1);
+        let stats = Stats::default();
+        let mut families: BTreeMap<String, Family> = BTreeMap::new();
+        for line in render(&registry, &stats).lines() {
+            if let Some(rest) = line.strip_prefix("# TYPE ") {
+                let (name, kind) = rest.split_once(' ').unwrap();
+                families.insert(name.to_owned(), (kind.to_owned(), BTreeMap::new()));
+            } else if !line.starts_with('#') {
+                let series = line.rsplit_once(' ').unwrap().0;
+                let (name, labels) = match series.split_once('{') {
+                    Some((name, labels)) => (name, labels.strip_suffix('}').unwrap()),
+                    None => (series, ""),
+                };
+                let family = families.get_mut(name).expect("sample after its # TYPE");
+                for pair in labels.split(',').filter(|pair| !pair.is_empty()) {
+                    let (label, value) = pair.split_once('=').unwrap();
+                    family
+                        .1
+                        .entry(label.to_owned())
+                        .or_default()
+                        .insert(value.trim_matches('"').to_owned());
+                }
+            }
+        }
+        families
+    }
+
+    #[test]
+    fn metrics_md_matches_the_rendered_families_and_bounds_label_cardinality() {
+        let rendered = rendered();
+        let documented = documented();
+        assert_eq!(
+            rendered, documented,
+            "docs/metrics/limiter.md and render() differ (name, type, labels or values)"
+        );
+        for (name, (_, labels)) in &rendered {
+            for label in labels.keys() {
+                assert!(
+                    ![
+                        "org", "user", "host", "ip", "address", "target", "session", "url",
+                        "client", "id", "name", "key",
+                    ]
+                    .contains(&label.as_str()),
+                    "{name} has label {label}"
+                );
+            }
+        }
+    }
+}
