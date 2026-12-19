@@ -30,6 +30,7 @@ members = [
     "crates/edge",
     # Rate-limit service
     "crates/limiter-proto",
+    "crates/limiter-client",
     "crates/limiter-core",
     "crates/limiter-server",
     "crates/limiter-bench",

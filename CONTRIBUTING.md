@@ -46,12 +46,15 @@ Test only against local services and systems you own. See [Responsible use](READ
 ## Checks to run before opening a pull request
 
 ```
+ci/workspace-members.sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
 python3 ci/lint-provenance.py
 cargo deny --locked check licenses advisories bans sources
 ```
+
+`ci/workspace-members.sh` requires Bash, Cargo and `jq`. Keep its reviewed directory list and the workspace manifest in sync when adding, moving or removing a crate. The check compares on-disk manifests and Cargo's offline package metadata, including implicit workspace members.
 
 Use `cargo test`, not `cargo nextest`: the PostgreSQL- and Redis-backed suites serialize their tests inside one test binary. `ci/lint-provenance.py` is the public-tree hygiene gate. Besides retired identifiers and internal ticket or design-record citations, it rejects names of third-party products, services and vendors, absolute developer paths and the privileged fork pull-request trigger. A line marked `wire-compat` (an exact string an external service or client needs) or `detection-data` (a string matched on target sites) may keep a vendor name; dependency manifests, imports and license notices are exempt.
 

@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `GET /source` on the control API and `--version` on both binaries show the source URL, license, version and build commit. Set `PROXYX_SOURCE_URL` for a modified distribution. See [Source offer](docs/control-api.md#source-offer).
+
 ### Fixed
 
 - `GET /rpc/processed` no longer reports completion when an older session closed but another
