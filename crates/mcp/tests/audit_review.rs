@@ -334,3 +334,78 @@ fn report_flag_decides_the_input_format() {
     let output = scratch.review(&log, &["--report", "--json"]);
     assert_refused_quietly(&scratch, &output, &[TEXT_SENTINEL]);
 }
+
+/// Run the command with a deadline, so a regression that blocks on a named pipe fails the test
+/// instead of hanging CI.
+#[cfg(unix)]
+fn review_with_deadline(scratch: &Scratch, path: &Path, flags: &[&str]) -> Output {
+    use std::process::Stdio;
+    use std::time::{Duration, Instant};
+
+    let mut command = Command::new(BIN);
+    command
+        .current_dir(scratch.0.path())
+        .env("PROXYX_MCP_CONFIG", "missing-config.toml")
+        .args(["--config", "missing-config.toml", "audit-review"])
+        .arg(path)
+        .args(flags)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = command.spawn().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() > deadline {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            panic!("audit-review blocked on its input");
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    child.wait_with_output().unwrap()
+}
+
+#[cfg(unix)]
+#[test]
+fn review_refuses_a_final_symlink_to_a_valid_input() {
+    let scratch = Scratch::new("symlink");
+    let log = native_log(&scratch);
+    let report = scratch.file("report.json", report("proxy", 3, 300, [1, 1, 0, 1]));
+    let log_link = scratch.0.path().join(format!("{PATH_SENTINEL}-log-link"));
+    let report_link = scratch
+        .0
+        .path()
+        .join(format!("{PATH_SENTINEL}-report-link"));
+    std::os::unix::fs::symlink(&log, &log_link).unwrap();
+    std::os::unix::fs::symlink(&report, &report_link).unwrap();
+
+    // the same inputs pass by their own names
+    assert!(scratch.review(&log, &["--json"]).status.success());
+    assert!(scratch.review(&report, &["--report"]).status.success());
+
+    for (link, flags) in [
+        (&log_link, &[][..]),
+        (&log_link, &["--json"][..]),
+        (&report_link, &["--report"][..]),
+        (&report_link, &["--report", "--json"][..]),
+    ] {
+        let output = scratch.review(link, flags);
+        assert_refused_quietly(&scratch, &output, &[TEXT_SENTINEL]);
+    }
+    // the portable review does not read a log and the native review does not read a report
+    // through a link either way
+    assert!(!scratch.review(&report_link, &[]).status.success());
+}
+
+#[cfg(unix)]
+#[test]
+fn review_refuses_a_named_pipe_without_blocking() {
+    let scratch = Scratch::new("fifo");
+    let fifo = scratch.0.path().join(format!("{PATH_SENTINEL}-pipe"));
+    let made = Command::new("mkfifo").arg(&fifo).status().unwrap();
+    assert!(made.success());
+    for flags in [&[][..], &["--report"][..], &["--report", "--json"][..]] {
+        let output = review_with_deadline(&scratch, &fifo, flags);
+        assert_refused_quietly(&scratch, &output, &[]);
+    }
+}

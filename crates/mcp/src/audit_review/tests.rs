@@ -75,3 +75,37 @@ fn empty_input_is_not_an_empty_workload() -> Result<(), &'static str> {
     );
     Ok(())
 }
+
+#[test]
+fn report_read_uses_the_fixed_buffer_and_refuses_oversized_input() {
+    let dir = tempfile::tempdir().expect("dir");
+    let path = dir.path().join("report.json");
+    let mut buffer = [0; MAX_REPORT_BYTES];
+
+    std::fs::write(&path, SAMPLE).expect("write");
+    assert_eq!(
+        read_report(&path, &mut buffer).expect("read"),
+        SAMPLE.as_bytes()
+    );
+    std::fs::write(&path, vec![b' '; MAX_REPORT_BYTES]).expect("write");
+    assert_eq!(
+        read_report(&path, &mut buffer).expect("read").len(),
+        MAX_REPORT_BYTES
+    );
+    std::fs::write(&path, vec![b' '; MAX_REPORT_BYTES + 1]).expect("write");
+    assert!(read_report(&path, &mut buffer).is_err());
+    assert!(read_report(dir.path(), &mut buffer).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn report_read_refuses_a_final_symlink_to_a_valid_report() {
+    let dir = tempfile::tempdir().expect("dir");
+    let path = dir.path().join("report.json");
+    std::fs::write(&path, SAMPLE).expect("write");
+    let link = dir.path().join("latest.json");
+    std::os::unix::fs::symlink(&path, &link).expect("symlink");
+    let mut buffer = [0; MAX_REPORT_BYTES];
+    assert!(read_report(&path, &mut buffer).is_ok());
+    assert!(read_report(&link, &mut buffer).is_err());
+}

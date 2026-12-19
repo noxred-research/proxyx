@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The offline audit readers (`audit --verify`, `audit --summary` and `audit-review`, native logs and portable reports) now refuse a final symbolic link, a directory and a special file, and check the opened file instead of its path. A named pipe is refused without blocking. Limits, exit codes and output are unchanged. A scheduled job that passes a "latest" link must pass the retained file instead. See [docs/mcp.md](docs/mcp.md#offline-input-files).
+
 ## [0.4.0] - 2026-12-18
 
 Source release only. No binaries, container images or crates.io packages are published.

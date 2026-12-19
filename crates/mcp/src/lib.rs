@@ -31,6 +31,7 @@ pub mod explain;
 pub mod http;
 pub mod llm;
 pub mod metrics;
+mod offline_file;
 mod prompts;
 pub mod protocol;
 pub mod redact;

@@ -2,7 +2,6 @@
 //! validating its fields does not establish who produced it or whether the log was complete.
 
 use serde::{Deserialize, Serialize};
-use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
@@ -88,14 +87,7 @@ fn decode(input: &[u8]) -> Result<Report<'_>, &'static str> {
 fn read_report<'a>(path: &Path, buffer: &'a mut [u8]) -> std::io::Result<&'a [u8]> {
     use std::io::ErrorKind::InvalidInput;
 
-    if !std::fs::metadata(path)?.is_file() {
-        return Err(InvalidInput.into());
-    }
-    let mut file = File::open(path)?;
-    let metadata = file.metadata()?;
-    if !metadata.is_file() {
-        return Err(InvalidInput.into());
-    }
+    let (mut file, metadata) = super::offline_file::open_regular(path)?;
     let length = usize::try_from(metadata.len()).map_err(|_| InvalidInput)?;
     let bytes = buffer.get_mut(..length).ok_or(InvalidInput)?;
     file.read_exact(bytes)?;

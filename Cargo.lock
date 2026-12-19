@@ -5310,6 +5310,7 @@ dependencies = [
  "axum",
  "base64 0.23.1",
  "clap",
+ "libc",
  "proxyx-client",
  "proxyx-policy",
  "proxyx-pool-common",
