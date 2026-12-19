@@ -187,6 +187,17 @@ jobs:
           persist-credentials: false
       - name: Provenance lint
         run: python3 ci/lint-provenance.py
+      - name: Validate alerts, dashboards and runbooks
+        run: |
+          python3 ci/check-alert-metrics.py
+          promtool() {
+            docker run --rm --network none --read-only --tmpfs /tmp:size=128m,mode=1777 \
+              --user "$(id -u):$(id -g)" \
+              -v "$PWD/deploy/monitoring:/rules:ro" -w /rules --entrypoint /bin/promtool \
+              docker.io/prom/prometheus:v3.8.0@sha256:d936808bdea528155c0154a922cd42fd75716b8bb7ba302641350f9f3eaeba09 "$@"
+          }
+          promtool check rules prometheus-rules.yml
+          promtool test rules prometheus-rules.test.yml
       - name: Install gitleaks (pinned release, sha256-verified)
         run: |
           archive="$RUNNER_TEMP/gitleaks.tar.gz"
