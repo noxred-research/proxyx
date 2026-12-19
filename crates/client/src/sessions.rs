@@ -715,9 +715,8 @@ impl SessionsClient {
         .await
     }
 
-    /// `GET /rpc/processed`: true once a session of this source is closed, which is when its
-    /// captures are drained. It does not know about other sessions of the same source that are
-    /// still open. `org_id` defaults to the key's org.
+    /// `GET /rpc/processed`: true if at least one session exists and all sessions with this
+    /// source ID are closed. `org_id` defaults to the key's org. This is a point-in-time check.
     pub async fn all_processed(&self, source_id: &str, org_id: Option<&str>) -> Result<bool> {
         let mut request = self
             .get(self.url(&["processed"]))

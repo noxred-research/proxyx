@@ -225,7 +225,8 @@ stateDiagram-v2
 - **Close.** The ingester marks the row `closed` once the `SessionEnd` and every message its consumer read before it have been stored in ClickHouse (see [capture-pipeline.md](capture-pipeline.md#session-close)).
 - **Reapers.** The API process runs a pass every 60 s. Sessions still `active` more than 300 s after `expires_at` (callers that never `DELETE`) move to `consuming` and get a `SessionEnd`. Sessions stuck in `consuming` for more than 300 s get their `SessionEnd` re-published (each claim renews the row's `closing_at`, so replicas do not publish it twice in one window). The same pass expires old [traffic views](#traffic-views).
 
-A session's traffic is only guaranteed queryable once the session is `closed`; `GET /rpc/processed` reports this per source.
+`closed` marks completion of ingestion for a session. `GET /rpc/processed` checks the entire source.
+Search visibility may still depend on [store refresh](capture-stores.md).
 
 #### `GET /rpc/sessions/{session_id}`
 
@@ -256,7 +257,10 @@ Body: `{"additional_secs": 300}` adds to the current deadline, or `{"new_ttl_sec
 
 #### `GET /rpc/processed?source_id=<id>[&org_id=<org>]`
 
-`{"all_processed": true}` when at least one session of that `(org_id, source_id)` is `closed`, otherwise `false` (also when the source is unknown). Because it is true as soon as any one session is closed, it does not wait for other sessions that share the `source_id`.
+`{"all_processed": true}` only when at least one session exists for `(org_id, source_id)` and **all**
+matching sessions are `closed`, regardless of source name. An unknown source or any `active` or
+`consuming` session returns `false`. This is a snapshot: opening a later session can change the answer.
+It does not certify that no records were dropped or that a search index has refreshed.
 
 ### Traffic queries
 

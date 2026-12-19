@@ -157,8 +157,9 @@ Branches are OR-ed; the filters inside a branch are AND-ed. A body comes back on
 a larger one is `BodyFetch::TooLarge { size }`, and `get_capture` fetches it whole. WebSocket messages have the same shape
 (`search_ws`, `count_ws`, `WsQueryBranch`).
 
-`wait_all_processed` polls `/rpc/processed`, which turns true once **a** session of the source is closed. It does not
-know about other sessions of the same source that are still open.
+`wait_all_processed` polls `/rpc/processed`. It requires at least one session and waits for **all**
+sessions sharing the organization and source ID to close. A new session can make the next check false.
+Use a distinct source ID for each independent batch. Search index refresh can lag behind closure.
 
 ## Pool gateway
 
