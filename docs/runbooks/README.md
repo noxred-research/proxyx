@@ -1,4 +1,4 @@
-# ProxyX pool runbooks
+# ProxyX runbooks
 
 These runbooks cover the pool gateway, warmer, control API, and standalone prober. Metric definitions are in [pool metrics](../metrics/pool.md); session proxy and control plane metrics are in [session proxy metrics](../metrics/session-proxy.md).
 
@@ -22,6 +22,15 @@ Prometheus rules for these alerts, with `promtool` tests, a Grafana dashboard an
 | [012: Prober not reporting](012-prober-not-reporting.md) | `ProxyXProberMissing` | warning | Restore the prober process or its missing scrape target. |
 | [013: Lease limit broken](013-lease-limit-broken.md) | `ProxyXLeaseLimitBroken` | warning | Relieve sustained last-resort concurrency or fair-use leases. |
 | [014: Deploy and rollback](014-deploy-and-rollback.md) | None; operational procedure | not applicable | Deploy forward-only migrations and reject unsafe image rollback targets. |
+
+## Session and storage incidents
+
+| Runbook | Trigger |
+|---|---|
+| [015: Ingester stalled or skipping records](015-ingester-stalled.md) | `ProxyXIngesterDown`, `ProxyXCaptureCommitLagHigh`, `ProxyXIngesterDecodeErrors`, `ProxyXIngesterRowsDropped` |
+| [016: Store unavailable](016-store-unavailable.md) | `ProxyXIngesterCircuitOpen`, `ProxyXIngesterFlushFailing` |
+| [017: Session publication backlog](017-session-backlog.md) | `ProxyXCaptureBufferHigh`, `ProxyXCaptureBufferStalled`, `ProxyXCapturesDropped` |
+| [CA rotation and emergency retirement](ca-rotation.md) | Scheduled renewal, expiry warning or suspected compromise; no automatic paging rule |
 
 ## Operator access
 

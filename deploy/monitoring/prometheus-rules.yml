@@ -156,7 +156,7 @@ groups:
         annotations:
           summary: "Ingester {{ $labels.instance }} is not scraped"
           description: "Prometheus has not scraped the ingester health port of {{ $labels.instance }} for 2 minutes. Captures pile up in the broker until it runs again."
-          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#scrape-targets-and-readiness"
+          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/015-ingester-stalled.md"
       - alert: ProxyXLimiterDown
         expr: up{job="proxyx-limiter"} == 0
         for: 2m
@@ -564,7 +564,7 @@ groups:
         annotations:
           summary: "Capture publishing is stalled on {{ $labels.instance }}"
           description: "{{ $labels.instance }} has {{ $value }} captures queued and has published none for 5 minutes. When the buffer fills, proxied traffic is backpressured even though the proxy reports healthy. Stop starting new crawls and scans until publishing recovers."
-          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#capture-pipeline"
+          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/017-session-backlog.md"
       - alert: ProxyXCaptureBufferHigh
         expr: proxyx_intercept_capture_buffer_depth > 192
         for: 10m
@@ -574,7 +574,7 @@ groups:
         annotations:
           summary: "Capture buffer of {{ $labels.instance }} is near its capacity"
           description: "The buffer holds {{ $value }} captures, for 10 minutes. 192 is 75% of the default channel_capacity of 256; scale the threshold if you changed it. The broker is slow and MITM connections are being backpressured."
-          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#capture-pipeline"
+          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/017-session-backlog.md"
       - alert: ProxyXCapturesDropped
         expr: increase(proxyx_intercept_captures_dropped_total[15m]) > 0
         for: 0m
@@ -584,7 +584,7 @@ groups:
         annotations:
           summary: "Session proxy {{ $labels.instance }} lost captures"
           description: "{{ $value | humanize }} captures were dropped in 15 minutes after every publish attempt failed. That data is gone."
-          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#capture-pipeline"
+          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/017-session-backlog.md"
       - alert: ProxyXInterceptUpstreamErrors
         expr: |
           proxyx:intercept_requests_error:ratio_rate5m > 0.05
@@ -692,7 +692,7 @@ groups:
         annotations:
           summary: "Ingester circuit for {{ $labels.table }} is open"
           description: "Consecutive flush failures opened the circuit for {{ $labels.table }}. No writes reach the capture store until a flush succeeds."
-          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#control-api-and-ingester"
+          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/016-store-unavailable.md"
       - alert: ProxyXIngesterFlushFailing
         expr: proxyx:ingester_flush_failed:ratio_rate5m > 0.2
         for: 10m
@@ -702,7 +702,7 @@ groups:
         annotations:
           summary: "Capture store writes for {{ $labels.table }} fail"
           description: "{{ $value | humanizePercentage }} of the batch writes for {{ $labels.table }} fail, for 10 minutes."
-          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#control-api-and-ingester"
+          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/016-store-unavailable.md"
       - alert: ProxyXIngesterRowsDropped
         expr: sum by (table) (increase(proxyx_ingester_rows_dropped_total[15m])) > 0
         for: 0m
@@ -712,7 +712,7 @@ groups:
         annotations:
           summary: "The ingester drops rows of {{ $labels.table }}"
           description: "{{ $value | humanize }} rows of {{ $labels.table }} were dropped in 15 minutes because writing them failed. They are acked and lost."
-          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#control-api-and-ingester"
+          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/015-ingester-stalled.md"
       - alert: ProxyXIngesterDecodeErrors
         expr: sum(rate(proxyx_ingester_messages_total{outcome="error"}[5m])) > 0
         for: 10m
@@ -722,7 +722,7 @@ groups:
         annotations:
           summary: "The ingester skips messages it cannot decode"
           description: "{{ $value | printf \"%.2f\" }} messages per second fail to decode and are skipped, for 10 minutes."
-          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#control-api-and-ingester"
+          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/015-ingester-stalled.md"
       - alert: ProxyXCaptureCommitLagHigh
         expr: proxyx:capture_commit_lag_seconds:p95_rate5m > 120
         for: 10m
@@ -732,7 +732,7 @@ groups:
         annotations:
           summary: "Captures for {{ $labels.table }} commit {{ $value | humanizeDuration }} late"
           description: "The 95th percentile delay from capture to committed row for {{ $labels.table }} is over 2 minutes, for 10 minutes. The ingester falls behind."
-          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#control-api-and-ingester"
+          runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/015-ingester-stalled.md"
 
   # ------------------------------------------------------------------ limiter
   - name: proxyx-limiter

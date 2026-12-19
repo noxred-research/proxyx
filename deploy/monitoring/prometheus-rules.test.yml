@@ -64,7 +64,7 @@ tests:
             exp_annotations:
               summary: "Ingester ing-1:9001 is not scraped"
               description: "Prometheus has not scraped the ingester health port of ing-1:9001 for 2 minutes. Captures pile up in the broker until it runs again."
-              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#scrape-targets-and-readiness"
+              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/015-ingester-stalled.md"
       - eval_time: 10m
         alertname: ProxyXWarmerDown
         exp_alerts:
@@ -669,7 +669,7 @@ tests:
             exp_annotations:
               summary: "Capture publishing is stalled on sp-1:8888"
               description: "sp-1:8888 has 40 captures queued and has published none for 5 minutes. When the buffer fills, proxied traffic is backpressured even though the proxy reports healthy. Stop starting new crawls and scans until publishing recovers."
-              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#capture-pipeline"
+              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/017-session-backlog.md"
       - eval_time: 12m
         alertname: ProxyXCaptureBufferHigh
         exp_alerts:
@@ -682,7 +682,7 @@ tests:
             exp_annotations:
               summary: "Capture buffer of sp-3:8888 is near its capacity"
               description: "The buffer holds 240 captures, for 10 minutes. 192 is 75% of the default channel_capacity of 256; scale the threshold if you changed it. The broker is slow and MITM connections are being backpressured."
-              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#capture-pipeline"
+              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/017-session-backlog.md"
 
   - name: captures dropped fires on any increase
     interval: 1m
@@ -707,7 +707,7 @@ tests:
             exp_annotations:
               summary: "Session proxy sp-1:8888 lost captures"
               description: "3 captures were dropped in 15 minutes after every publish attempt failed. That data is gone."
-              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#capture-pipeline"
+              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/017-session-backlog.md"
 
   - name: connection limit and rate-limit backend alerts
     interval: 1m
@@ -850,7 +850,7 @@ tests:
             exp_annotations:
               summary: "Ingester circuit for http_captures is open"
               description: "Consecutive flush failures opened the circuit for http_captures. No writes reach the capture store until a flush succeeds."
-              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#control-api-and-ingester"
+              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/016-store-unavailable.md"
 
   - name: ingester drops rows and commit lag
     interval: 1m
@@ -881,7 +881,7 @@ tests:
             exp_annotations:
               summary: "The ingester drops rows of http_captures"
               description: "5 rows of http_captures were dropped in 15 minutes because writing them failed. They are acked and lost."
-              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#control-api-and-ingester"
+              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/015-ingester-stalled.md"
       - eval_time: 25m
         alertname: ProxyXIngesterFlushFailing
         exp_alerts:
@@ -892,7 +892,7 @@ tests:
             exp_annotations:
               summary: "Capture store writes for http_captures fail"
               description: "30% of the batch writes for http_captures fail, for 10 minutes."
-              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#control-api-and-ingester"
+              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/016-store-unavailable.md"
       - eval_time: 25m
         alertname: ProxyXCaptureCommitLagHigh
         exp_alerts:
@@ -903,7 +903,7 @@ tests:
             exp_annotations:
               summary: "Captures for http_captures commit 4m 48s late"
               description: "The 95th percentile delay from capture to committed row for http_captures is over 2 minutes, for 10 minutes. The ingester falls behind."
-              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/monitoring.md#control-api-and-ingester"
+              runbook_url: "https://github.com/noxred-research/proxyx/blob/main/docs/runbooks/015-ingester-stalled.md"
 
   - name: control API 5xx ratio
     interval: 1m
