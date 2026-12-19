@@ -1,0 +1,19 @@
+[package]
+name = "proxyx-source"
+description = "Where the corresponding source of this ProxyX build lives (AGPL-3.0 section 13)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

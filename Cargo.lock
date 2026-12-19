@@ -4951,6 +4951,7 @@ dependencies = [
  "proxyx-ops",
  "proxyx-pool",
  "proxyx-pool-common",
+ "proxyx-source",
  "proxyx-store",
  "proxyx-verify",
  "redis",
@@ -5051,6 +5052,7 @@ dependencies = [
  "proxyx-control-graphql",
  "proxyx-db",
  "proxyx-session-common",
+ "proxyx-source",
  "rand 0.10.4",
  "rcgen",
  "rdkafka",
@@ -5244,6 +5246,7 @@ dependencies = [
  "proxyx-diag",
  "proxyx-limiter-client",
  "proxyx-session-common",
+ "proxyx-source",
  "rcgen",
  "redis",
  "rustls",
@@ -5497,6 +5500,16 @@ dependencies = [
  "tracing-opentelemetry",
  "tracing-subscriber",
  "uuid",
+]
+
+[[package]]
+name = "proxyx-source"
+version = "0.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "url",
 ]
 
 [[package]]

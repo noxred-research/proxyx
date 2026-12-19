@@ -28,6 +28,14 @@ A few rules apply to all components:
 - Secrets are never part of a pool configuration file. Provider logins, the admin token and scorer keys are files in `secrets_dir`; see [Pool gateway](#pool-gateway-and-warmer).
 - The pool gateway refuses a configuration **file** that contains an unknown key (a typo such as `max_connection`) and refuses values that would fail later (a zero timeout, a pending limit above `max_connections`). Unknown `PROXYX_POOL_*` environment variables are ignored, because orchestrators inject variables with that prefix.
 
+## Source URL
+
+`PROXYX_SOURCE_URL` is the one variable that is not prefixed by a component. It names where the corresponding source of the running build is published (the AGPL-3.0 asks a network service to offer it to its users). Unset or empty, it is the project repository, `https://github.com/noxred-research/proxyx`. Set it when you run modified code, to the public location of your fork.
+
+The value must be an absolute `http` or `https` URL with a host that remote users can reach, so `localhost` and loopback addresses are refused. It must not contain a user name, a password, a query or a fragment. It is read by `proxyx` and `proxyx-intercept` at every start: an invalid value stops the process with an error that does not repeat the value, and `--version` and `--help` fail the same way. `proxyx control api` serves it at `GET /source` ([control-api.md](control-api.md#source-offer)); both binaries print it in `--version`.
+
+The commit that `--version` and `GET /source` report is recorded when the binary is built, from the git checkout. A build without one (a container build, a source archive) passes it as `PROXYX_BUILD_COMMIT`, for example `docker build --build-arg PROXYX_BUILD_COMMIT=$(git rev-parse HEAD) -f docker/Dockerfile .`; otherwise it is `unknown`.
+
 ## Database URLs
 
 `database_url` of the pool (`PROXYX_POOL_DATABASE_URL`) and of the control plane (`PROXYX_CONTROL_DATABASE_URL`) name the relational database, and the **scheme selects the backend**. The two planes may use different backends; each needs its own database (PostgreSQL, MariaDB) or file (SQLite).

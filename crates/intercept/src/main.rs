@@ -6,7 +6,8 @@
 
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
+use anyhow::Context as _;
+use clap::{CommandFactory as _, FromArgMatches as _, Parser, Subcommand};
 
 #[global_allocator]
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
@@ -34,7 +35,13 @@ enum Command {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<ExitCode> {
-    let args = Args::parse();
+    // `--version` names where the source of this build is offered (AGPL-3.0 section 13).
+    // clap keeps the text for the process lifetime, so the one string is leaked once.
+    let source = proxyx_source::Source::from_env().context("invalid PROXYX_SOURCE_URL")?;
+    let matches = Args::command()
+        .long_version(&*Box::leak(source.long_version().into_boxed_str()))
+        .get_matches();
+    let args = Args::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     match args.command {
         None => {
             proxyx_intercept::run(args.config.as_deref()).await?;

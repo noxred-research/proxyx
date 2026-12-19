@@ -192,6 +192,12 @@ async fn run_api(config: ControlConfig) -> Result<()> {
     let _guard = runtime::init_process(&config, "api");
     common::log::warn_deprecated_broker_names();
     config.validate_broker()?;
+    let source = proxyx_source::Source::from_env().context("invalid PROXYX_SOURCE_URL")?;
+    tracing::info!(
+        source_url = source.url(),
+        commit = source.commit(),
+        "source offer"
+    );
 
     let db = crate::db::Db::connect(&config.database_url, 10).await?;
     tracing::info!(backend = %db.backend(), "connected to the database");
@@ -306,6 +312,7 @@ async fn run_api(config: ControlConfig) -> Result<()> {
         default_rate_limit_burst: config.default_rate_limit_burst,
         view_store,
         keys: crate::keys::KeyStore::new(db.clone()),
+        source: Arc::new(source),
     });
     let api_cancel = shutdown.clone();
     let api_addr = config.api_addr;

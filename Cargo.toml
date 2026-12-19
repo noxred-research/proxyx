@@ -5,6 +5,7 @@ members = [
     # Shared
     "crates/pool-common",
     "crates/session-common",
+    "crates/source",
     # Pool gateway: policy, providers, dialing, state, verification, warming, data plane, control API
     "crates/policy",
     "crates/provider",
@@ -98,6 +99,7 @@ prost-build = "0.14"
 figment = { version = "0.10", features = ["env", "toml"] }
 clap = { version = "4", features = ["derive"] }
 include_dir = "0.7"
+url = "2"
 
 # HTTP
 axum = "0.8"

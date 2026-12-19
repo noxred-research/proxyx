@@ -15,6 +15,7 @@ tikv-jemallocator.workspace = true
 common = { path = "../session-common", package = "proxyx-session-common" }
 limiter-client = { path = "../limiter-client", package = "proxyx-limiter-client" }
 diag = { path = "../diag", package = "proxyx-diag" }
+proxyx-source = { path = "../source" }
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

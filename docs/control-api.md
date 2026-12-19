@@ -34,10 +34,22 @@ flowchart LR
 
 | Address | Default | Served by |
 |---|---|---|
-| `api_addr` | `0.0.0.0:9000` | `control api`: `/rpc/*`, `/graphql`, health, metrics |
+| `api_addr` | `0.0.0.0:9000` | `control api`: `/rpc/*`, `/graphql`, `/source`, health, metrics |
 | `ingester_health_addr` | `0.0.0.0:9001` | `control ingester`: `GET /health`, `GET /metrics` |
 
-Unauthenticated routes of the API: `GET /health`, `GET /health/live`, `GET /health/ready`, `GET /health/store`, `GET /health/broker`, `GET /rpc/health` (`/health/live` always returns `200` with an empty body; `/health/ready`, `/health` and `/rpc/health` return `200` only when the relational database (`SELECT 1`) and Redis (`PING`) both answer within 2 s, else `503`; the capture store is not part of readiness; `/health/store` probes it and `/health/broker` reports the captures-log producer, see below) and `GET /metrics`. The ingester's `/health` returns `200` while its consumer task runs, the capture store's circuit breaker is closed and the broker connection is up (Kafka, RabbitMQ), and `503` otherwise; `/metrics` is the Prometheus endpoint (catalogue: [metrics/session-proxy.md](metrics/session-proxy.md)). Requests carry W3C `traceparent` through to the server span.
+Unauthenticated routes of the API: `GET /source` (see [Source offer](#source-offer)), `GET /health`, `GET /health/live`, `GET /health/ready`, `GET /health/store`, `GET /health/broker`, `GET /rpc/health` (`/health/live` always returns `200` with an empty body; `/health/ready`, `/health` and `/rpc/health` return `200` only when the relational database (`SELECT 1`) and Redis (`PING`) both answer within 2 s, else `503`; the capture store is not part of readiness; `/health/store` probes it and `/health/broker` reports the captures-log producer, see below) and `GET /metrics`. The ingester's `/health` returns `200` while its consumer task runs, the capture store's circuit breaker is closed and the broker connection is up (Kafka, RabbitMQ), and `503` otherwise; `/metrics` is the Prometheus endpoint (catalogue: [metrics/session-proxy.md](metrics/session-proxy.md)). Requests carry W3C `traceparent` through to the server span.
+
+## Source offer
+
+ProxyX is licensed under the AGPL-3.0, which asks a network service to offer its users the source of the version they use. `GET /source` answers without authentication:
+
+```json
+{"license":"AGPL-3.0-only","source_url":"https://github.com/noxred-research/proxyx","version":"0.4.0","commit":"<git commit of the build>"}
+```
+
+`source_url` is the project repository unless `PROXYX_SOURCE_URL` is set. A deployment that runs modified code sets it to the public location of its own source (a fork); see [Source URL](configuration.md#source-url). `commit` is the commit the binary was built from, or `unknown` when the build had no git checkout and no `PROXYX_BUILD_COMMIT`. The document holds no credentials and no deployment details. The route is subject to the same per-source rate limit as the other unauthenticated API routes, and only `GET` is allowed.
+
+`proxyx --version` and `proxyx-intercept --version` print the same version, commit, license and source URL. Use `--version`; the short `-V` prints the version only.
 
 ## Authentication
 

@@ -26,6 +26,7 @@ proxyx-limiter-server = { path = "../limiter-server" }
 proxyx-mcp = { path = "../mcp" }
 proxyx-ops = { path = "../ops" }
 proxyx-pool = { path = "../pool" }
+proxyx-source = { path = "../source" }
 
 [dev-dependencies]
 base64.workspace = true

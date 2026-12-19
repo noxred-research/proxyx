@@ -98,6 +98,8 @@ pub struct AppState {
     pub view_store: Arc<crate::view_store::ViewStore>,
     /// API keys of `auth_mode = "keys"`.
     pub keys: crate::keys::KeyStore,
+    /// Where the source of this build is offered, for `GET /source`.
+    pub source: Arc<proxyx_source::Source>,
 }
 
 #[derive(Deserialize)]
