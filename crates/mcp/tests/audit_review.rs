@@ -409,3 +409,167 @@ fn review_refuses_a_named_pipe_without_blocking() {
         assert_refused_quietly(&scratch, &output, &[]);
     }
 }
+
+fn markdown(basis: &str, product: &str, counts: [u64; 6], note: &str) -> String {
+    let [records, bytes, ok, error, refused, other] = counts;
+    format!(
+        "# Audit review\n\nProduct: {product}\n\nInput: {basis}\n\n| Measure | Count |\n| --- | ---: |\n| Records | {records} |\n| Bytes | {bytes} |\n| OK | {ok} |\n| Error | {error} |\n| Refused | {refused} |\n| Other | {other} |\n\n{note}\n\nOrigin and completeness: unknown.\n"
+    )
+}
+
+const NOTE: &str =
+    "Other includes every record outside the three named outcomes. Records are not unique calls.";
+const REPORT_BASIS: &str = "Validated portable report. Source chain not checked.";
+
+#[test]
+fn markdown_review_of_a_portable_report_for_every_producer() {
+    let scratch = Scratch::new("md-report");
+    for product in ["crawler", "browser", "proxy"] {
+        let input = scratch.file(
+            &format!("{product}.json"),
+            report(product, 10, 2048, [6, 2, 1, 1]),
+        );
+        let output = scratch.review(&input, &["--report", "--markdown"]);
+        assert!(output.status.success(), "{}", text(&output.stderr));
+        assert!(output.stderr.is_empty(), "{}", text(&output.stderr));
+        assert_eq!(
+            text(&output.stdout),
+            markdown(REPORT_BASIS, product, [10, 2048, 6, 2, 1, 1], NOTE)
+        );
+        assert_eq!(
+            output.stdout,
+            scratch.review(&input, &["--report", "--markdown"]).stdout
+        );
+    }
+}
+
+#[test]
+fn markdown_review_of_a_native_log_matches_json() {
+    let scratch = Scratch::new("md-native");
+    let path = native_log(&scratch);
+    let before = std::fs::read(&path).unwrap();
+    let output = scratch.review(&path, &["--markdown"]);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    let json: Value = serde_json::from_slice(&scratch.review(&path, &["--json"]).stdout).unwrap();
+    let field = |name: &str| json[name].as_u64().unwrap();
+    assert_eq!(
+        text(&output.stdout),
+        markdown(
+            "Verified local audit chain.",
+            "proxy",
+            [
+                field("records"),
+                field("bytes"),
+                field("ok"),
+                field("error"),
+                field("refused"),
+                field("other"),
+            ],
+            NOTE
+        )
+    );
+    let shown = text(&output.stdout);
+    assert!(!shown.contains(TEXT_SENTINEL) && !shown.contains(PATH_SENTINEL));
+    assert_eq!(std::fs::read(&path).unwrap(), before, "input untouched");
+}
+
+#[test]
+fn markdown_review_of_an_empty_input_is_not_success() {
+    let scratch = Scratch::new("md-empty");
+    let empty_report = scratch.file("empty.json", report("browser", 0, 0, [0; 4]));
+    let empty_log = scratch.file("empty.jsonl", "");
+    let note = "No records. This does not establish workload success.";
+    let output = scratch.review(&empty_report, &["--report", "--markdown"]);
+    assert_eq!(
+        text(&output.stdout),
+        markdown(REPORT_BASIS, "browser", [0; 6], note)
+    );
+    let output = scratch.review(&empty_log, &["--markdown"]);
+    assert_eq!(
+        text(&output.stdout),
+        markdown("Verified local audit chain.", "proxy", [0; 6], note)
+    );
+}
+
+#[test]
+fn markdown_report_limit_is_4096_bytes() {
+    let scratch = Scratch::new("md-limit");
+    let body = report("proxy", 4, 400, [4, 0, 0, 0]);
+    let pad = |total: usize| format!("{body}{}", " ".repeat(total - body.len()));
+    let at = scratch.file("at.json", pad(4096));
+    let over = scratch.file("over.json", pad(4097));
+    assert!(
+        scratch
+            .review(&at, &["--report", "--markdown"])
+            .status
+            .success()
+    );
+    let output = scratch.review(&over, &["--report", "--markdown"]);
+    assert_refused_quietly(&scratch, &output, &[]);
+}
+
+#[test]
+fn markdown_review_refuses_anything_json_refuses() {
+    let scratch = Scratch::new("md-refuse");
+    let valid = report("proxy", 3, 300, [1, 1, 0, 1]);
+    let bodies = [
+        report("```\n# forged", 3, 300, [1, 1, 0, 1]),
+        report("proxy", 3, 300, [3, 1, 0, 1]),
+        valid.replacen('{', &format!("{{\"note\":\"{TEXT_SENTINEL}\","), 1),
+        valid.replacen('{', "{\"records\":3,", 1),
+    ];
+    for (index, body) in bodies.iter().enumerate() {
+        let input = scratch.file(&format!("bad{index}.json"), body);
+        let output = scratch.review(&input, &["--report", "--markdown"]);
+        assert_refused_quietly(&scratch, &output, &[TEXT_SENTINEL, "forged"]);
+    }
+
+    let log = native_log(&scratch);
+    let original = std::fs::read_to_string(&log).unwrap();
+    let corrupt = scratch.file("corrupt.jsonl", &original[..original.len() - 40]);
+    let output = scratch.review(&corrupt, &["--markdown"]);
+    assert_refused_quietly(&scratch, &output, &[TEXT_SENTINEL]);
+    // the input format still follows --report
+    let output = scratch.review(&log, &["--report", "--markdown"]);
+    assert_refused_quietly(&scratch, &output, &[TEXT_SENTINEL]);
+
+    #[cfg(unix)]
+    {
+        let link = scratch.0.path().join(format!("{PATH_SENTINEL}-link"));
+        std::os::unix::fs::symlink(&log, &link).unwrap();
+        let output = scratch.review(&link, &["--markdown"]);
+        assert_refused_quietly(&scratch, &output, &[TEXT_SENTINEL]);
+    }
+}
+
+#[test]
+fn json_and_markdown_conflict_before_the_input_is_opened() {
+    let scratch = Scratch::new("md-conflict");
+    let input = scratch.file("report.json", report("proxy", 3, 300, [1, 1, 0, 1]));
+    let missing = scratch.0.path().join("missing.json");
+    for path in [&input, &missing] {
+        for flags in [
+            &["--json", "--markdown"][..],
+            &["--markdown", "--json"][..],
+            &["--report", "--json", "--markdown"][..],
+        ] {
+            let output = scratch.review(path, flags);
+            assert_eq!(output.status.code(), Some(2), "usage error");
+            assert!(output.stdout.is_empty(), "no partial document");
+            assert!(text(&output.stderr).contains("cannot be used with"));
+        }
+    }
+    // each format alone still works
+    assert!(
+        scratch
+            .review(&input, &["--report", "--json"])
+            .status
+            .success()
+    );
+    assert!(
+        scratch
+            .review(&input, &["--report", "--markdown"])
+            .status
+            .success()
+    );
+}

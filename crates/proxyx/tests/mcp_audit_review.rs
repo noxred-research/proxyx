@@ -146,3 +146,61 @@ fn mcp_audit_review_refuses_a_final_symlink_like_the_standalone_command() {
         assert!(!stderr.contains(SENTINEL), "{stderr}");
     }
 }
+
+#[test]
+fn mcp_audit_review_markdown_matches_the_standalone_document() {
+    let dir = scratch();
+    let dir = dir.path();
+    let report = dir.join("report.json");
+    std::fs::write(
+        &report,
+        json!({
+            "schema_version": 1, "product": "browser", "records": 5, "bytes": 640,
+            "ok": 3, "error": 1, "refused": 1, "other": 0,
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let log = dir.join("audit.jsonl");
+    std::fs::write(&log, "").unwrap();
+    let (review, flag_report, flag_markdown) = (
+        OsStr::new("audit-review"),
+        OsStr::new("--report"),
+        OsStr::new("--markdown"),
+    );
+
+    let output = proxyx(
+        dir,
+        &[review, report.as_os_str(), flag_report, flag_markdown],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "# Audit review\n\nProduct: browser\n\nInput: Validated portable report. Source chain not checked.\n\n| Measure | Count |\n| --- | ---: |\n| Records | 5 |\n| Bytes | 640 |\n| OK | 3 |\n| Error | 1 |\n| Refused | 1 |\n| Other | 0 |\n\nOther includes every record outside the three named outcomes. Records are not unique calls.\n\nOrigin and completeness: unknown.\n"
+    );
+
+    let output = proxyx(dir, &[review, log.as_os_str(), flag_markdown]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        stdout.starts_with(
+            "# Audit review\n\nProduct: proxy\n\nInput: Verified local audit chain.\n"
+        )
+    );
+    assert!(stdout.contains("\n\nNo records. This does not establish workload success.\n\n"));
+    assert!(stdout.ends_with("unknown.\n") && !stdout.ends_with("\n\n"));
+
+    let output = proxyx(
+        dir,
+        &[
+            review,
+            report.as_os_str(),
+            flag_report,
+            flag_markdown,
+            OsStr::new("--json"),
+        ],
+    );
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert!(output.stdout.is_empty());
+}

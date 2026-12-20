@@ -38,15 +38,34 @@ impl Report<'_> {
         Ok(())
     }
 
-    fn explain(&self) -> String {
-        let note = if self.records == 0 {
+    fn note(&self) -> &'static str {
+        if self.records == 0 {
             "No records. This does not establish workload success."
         } else {
             "Other includes every record outside the three named outcomes. Records are not unique calls."
-        };
+        }
+    }
+
+    fn explain(&self) -> String {
+        let note = self.note();
         format!(
             "Product: {}\nRecords: {}\nBytes: {}\nOK: {}\nError: {}\nRefused: {}\nOther: {}\n{note}\nOrigin and completeness: unknown.",
             self.product, self.records, self.bytes, self.ok, self.error, self.refused, self.other
+        )
+    }
+
+    /// Fixed document: only the validated product label and integers vary.
+    fn markdown(&self, basis: &str) -> String {
+        format!(
+            "# Audit review\n\nProduct: {}\n\nInput: {basis}\n\n| Measure | Count |\n| --- | ---: |\n| Records | {} |\n| Bytes | {} |\n| OK | {} |\n| Error | {} |\n| Refused | {} |\n| Other | {} |\n\n{}\n\nOrigin and completeness: unknown.",
+            self.product,
+            self.records,
+            self.bytes,
+            self.ok,
+            self.error,
+            self.refused,
+            self.other,
+            self.note()
         )
     }
 }
@@ -97,7 +116,15 @@ fn read_report<'a>(path: &Path, buffer: &'a mut [u8]) -> std::io::Result<&'a [u8
     Ok(bytes)
 }
 
-pub(super) fn render(path: &Path, report: bool, json: bool) -> Result<String, &'static str> {
+/// How a review is printed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Format {
+    Text,
+    Json,
+    Markdown,
+}
+
+pub(super) fn render(path: &Path, report: bool, format: Format) -> Result<String, &'static str> {
     let mut buffer;
     let counts = if report {
         buffer = [0; MAX_REPORT_BYTES];
@@ -107,10 +134,16 @@ pub(super) fn render(path: &Path, report: bool, json: bool) -> Result<String, &'
     } else {
         native(path)?
     };
-    if json {
-        serde_json::to_string(&counts).map_err(|_| "cannot encode portable audit report")
-    } else {
-        Ok(counts.explain())
+    match format {
+        Format::Text => Ok(counts.explain()),
+        Format::Json => {
+            serde_json::to_string(&counts).map_err(|_| "cannot encode portable audit report")
+        }
+        Format::Markdown => Ok(counts.markdown(if report {
+            "Validated portable report. Source chain not checked."
+        } else {
+            "Verified local audit chain."
+        })),
     }
 }
 

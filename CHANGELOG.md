@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `GET /source` on the control API and `--version` on both binaries show the source URL, license, version and build commit. Set `PROXYX_SOURCE_URL` for a modified distribution. See [Source offer](docs/control-api.md#source-offer).
+- `proxyx mcp audit-review PATH [--report] --markdown` (and `proxyx-mcp audit-review`) prints the same validated counts as one fixed Markdown document: a table of records, bytes and the `ok`, `error`, `refused` and `other` counts, the input basis (a verified local chain, or a validated portable report whose source chain is not checked) and the note that origin and completeness are unknown. It is mutually exclusive with `--json`; text stays the default and the text and JSON output are unchanged. It is not an exchange format. See [docs/mcp.md](docs/mcp.md#audit-review).
 
 ### Fixed
 

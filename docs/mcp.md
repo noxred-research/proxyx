@@ -303,7 +303,7 @@ Session management handles are process-local. After restarting the MCP server, r
 | `proxyx mcp tools` | List every tool and whether it is listed for this configuration |
 | `proxyx mcp audit [--verify] [--tail N]` | Show the log path, verify the hash chain, or show the last entries |
 | `proxyx mcp audit --summary` | Verify the hash chain and print record, byte and outcome counts without any recorded content |
-| `proxyx mcp audit-review PATH [--report] [--json]` | Review one local audit file, or a portable report from ProxyX, CrawlX or BrowserX, offline: no configuration, secret or service is used |
+| `proxyx mcp audit-review PATH [--report] [--json \| --markdown]` | Review one local audit file, or a portable report from ProxyX, CrawlX or BrowserX, offline: no configuration, secret or service is used |
 
 The approve and reject commands work on the state directory (`safety.state_dir`) of the server, so run them as the user that owns it, from another process than the agent's.
 
@@ -358,6 +358,31 @@ By default the output is text: `Product: proxy`, `Records: N`, `Bytes`, `OK`, `E
 ```json
 {"schema_version":1,"product":"proxy","records":6,"bytes":2210,"ok":2,"error":1,"refused":1,"other":2}
 ```
+
+With `--markdown` the output is one fixed Markdown document with the same counts, for a ticket or a hand-over. It is mutually exclusive with `--json`; the combination is a usage error and nothing is read or printed. Its `Input:` line is `Verified local audit chain.` for a native log, or `Validated portable report. Source chain not checked.` with `--report`, and the same note as the text output follows the table. It repeats the product label only after validation, so nothing from the input but that label and the integers reaches the document. It is presentation only, not an exchange format: do not parse it, and use `--json` to pass counts on.
+
+```markdown
+# Audit review
+
+Product: proxy
+
+Input: Verified local audit chain.
+
+| Measure | Count |
+| --- | ---: |
+| Records | 6 |
+| Bytes | 2210 |
+| OK | 2 |
+| Error | 1 |
+| Refused | 1 |
+| Other | 2 |
+
+Other includes every record outside the three named outcomes. Records are not unique calls.
+
+Origin and completeness: unknown.
+```
+
+The command writes only to stdout. To keep the document, redirect to a new file in a restricted directory that is not the input's, for example `proxyx mcp audit-review review.json --report --markdown > review.md`; never redirect over the input, because the shell truncates it before it is read. Counts can show workload volume, so keep a saved copy under the access rules of the log it came from. `proxyx-mcp audit-review` takes the same flags.
 
 - **Counters.** All members are fixed; every count is a non-negative integer. `product` is `crawler`, `browser` or `proxy`. For a native ProxyX log, `records` and `bytes` are the summary's `records` and `bytes.file`; `ok`, `error` and `refused` are its outcomes of those names. Every other verified record (`intent`, `dry_run`, `pending_approval` and any outcome this version does not write) counts as `other`, so `ok + error + refused + other` is always `records`. A record is one audit line, not a session, a request or transferred traffic, and `bytes` is the log size, not traffic.
 - **Native verification.** The command fails, with no counts at all, unless the log passes the same hash-chain check as `--verify`. It never prints the verified prefix of a broken log; use `audit --summary` to diagnose one. A chain that verifies proves the file is self-consistent, not who wrote it, and an intact prefix does not show that a suffix was not removed: the review says so (`Origin and completeness: unknown`) and does not infer authenticity from a checksum. The limits of `audit --summary` apply (a log over 1 GiB, a record over 1 MiB or a path that is not a regular file is refused).
