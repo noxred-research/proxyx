@@ -477,7 +477,7 @@ mod tests {
         );
         for (name, labels) in &registered {
             for forbidden in [
-                "user", "host", "ip", "address", "target", "session", "url", "client",
+                "org", "user", "host", "ip", "address", "target", "session", "url", "client", "id",
             ] {
                 assert!(!labels.contains(forbidden), "{name} has label {forbidden}");
             }

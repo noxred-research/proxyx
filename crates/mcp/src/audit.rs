@@ -382,9 +382,10 @@ impl Chain {
 /// Recompute every hash of the log at `path` and check the links.
 ///
 /// # Errors
-/// When the file cannot be read.
+/// When the path is a symbolic link or not a regular file (see [`crate::offline_file`]), or the
+/// file cannot be read.
 pub fn verify(path: &Path) -> io::Result<Verification> {
-    let file = File::open(path)?;
+    let (file, _) = crate::offline_file::open_regular(path)?;
     let mut chain = Chain::new();
     for (index, line) in io::BufReader::new(file).lines().enumerate() {
         let line_no = index as u64 + 1;
@@ -577,28 +578,15 @@ pub fn summarize(path: &Path) -> io::Result<Summary> {
 /// counts only the records before it. An empty log verifies with zero counts.
 ///
 /// # Errors
-/// When the path is not a regular file, the file cannot be read, or it is larger than
-/// `max_file_bytes`.
+/// When the path is a symbolic link or not a regular file (see [`crate::offline_file`]), the
+/// file cannot be read, or it is larger than `max_file_bytes`.
 pub fn summarize_with(path: &Path, limits: SummaryLimits) -> io::Result<Summary> {
-    // a named pipe or device would block or never end
-    if !std::fs::metadata(path)?.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "the audit log is not a regular file",
-        ));
-    }
-    let file = File::open(path)?;
+    // a named pipe or device would block or never end; the type is checked on the opened handle
+    let (file, _) = crate::offline_file::open_regular(path)?;
     file.lock_shared()?;
     let metadata = file.metadata();
     file.unlock()?;
-    let metadata = metadata?;
-    if !metadata.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "the audit log is not a regular file",
-        ));
-    }
-    let length = metadata.len();
+    let length = metadata?.len();
     if length > limits.max_file_bytes {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,

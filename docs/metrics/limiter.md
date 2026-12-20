@@ -4,6 +4,8 @@ The rate-limit service (`proxyx limiter`) serves these on an optional plain-HTTP
 
 The families are hand-rendered in `crates/limiter-server/src/http.rs`, not registered in the shared registry, and carry no `service` label: add one in your scrape config. Labels use closed sets only.
 
+The unit test `metrics_md_matches_the_rendered_families_and_bounds_label_cardinality` in the same file compares `render()` with this document (family names, types, label names and label values) and rejects identity labels.
+
 Client-side signals (timeouts, circuit breaker, fail-open) are on the session proxy, see [session-proxy.md](session-proxy.md).
 
 ### `proxyx_limiter_buckets`

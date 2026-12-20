@@ -161,6 +161,7 @@ The pool gateway can lease the same host's addresses through a `scheme = "local"
 | `gateway` | The data plane: listeners, authentication, leasing, relay |
 | `pool-api` | The `/v1` control API and the ops server |
 | `pool` | Wiring for `gateway`, `warmer` and `migrate pool` |
+| `source` | Where the source of the build is offered: `PROXYX_SOURCE_URL`, the commit, the `--version` text and the `GET /source` document |
 | `session-common` | Shared code of the session and control planes: sessions, broker abstraction, protobuf wire types, Redis connection, telemetry |
 | `intercept` | The session proxy |
 | `control`, `control-graphql`, `control-schema` | The control plane and its GraphQL schema |

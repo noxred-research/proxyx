@@ -4,6 +4,8 @@ All metrics are defined in `crates/session-common/src/metrics.rs` on one process
 
 Labels use closed sets only, so they never carry hosts, URLs, ids, or raw paths.
 
+The integration test `metrics_md_matches_the_registry_and_bounds_label_cardinality` in `crates/session-common/tests/metrics_contract.rs` checks the registry in its own process. Every sampled family must have the documented labels. Observed values must belong to their documented sets, and no label may identify an `org`, `user`, `host`, `ip`, `address`, `target`, `session`, `url`, `client` or `id`. Add new families here and exercise them in `populate`.
+
 ## Proxy
 
 ### `proxyx_intercept_connections_total`

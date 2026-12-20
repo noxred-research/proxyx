@@ -215,7 +215,7 @@ async fn one_active_session_holds_a_slot_and_a_released_slot_is_free_again() -> 
         // source or source id is its own slot.
         let (_, again) = insert(&db, &org, "crawler", &source_id, hour).await?;
         assert_eq!(again, SessionInsert::AlreadyActive);
-        let (_, other_source) = insert(&db, &org, "scanner", &source_id, hour).await?;
+        let (parallel, other_source) = insert(&db, &org, "scanner", &source_id, hour).await?;
         assert_eq!(other_source, SessionInsert::Inserted);
         let (_, other_id) = insert(&db, &org, "crawler", &uniq("src-"), hour).await?;
         assert_eq!(other_id, SessionInsert::Inserted);
@@ -245,13 +245,10 @@ async fn one_active_session_holds_a_slot_and_a_released_slot_is_free_again() -> 
             Some(second)
         );
 
-        assert!(!db.source_has_closed_session(&org, &source_id).await?);
+        assert!(!db.source_is_processed(&org, &source_id).await?);
         db.close_session(first).await?;
-        assert!(db.source_has_closed_session(&org, &source_id).await?);
-        assert!(
-            !db.source_has_closed_session("other-org", &source_id)
-                .await?
-        );
+        assert!(!db.source_is_processed(&org, &source_id).await?);
+        assert!(!db.source_is_processed("other-org", &source_id).await?);
         let status = db.session_status(first).await?.ok_or("status")?;
         assert_eq!(status.state, "closed");
         assert_eq!(status.org_id, org);
@@ -265,6 +262,23 @@ async fn one_active_session_holds_a_slot_and_a_released_slot_is_free_again() -> 
         );
         db.set_session_expiry(second, OffsetDateTime::now_utc())
             .await?;
+        db.close_session(second).await?;
+        // A different source name with the same source ID still blocks completion.
+        assert!(!db.source_is_processed(&org, &source_id).await?);
+        assert_eq!(db.release_session(parallel).await?, Some(0));
+        assert!(!db.source_is_processed(&org, &source_id).await?);
+        db.close_session(parallel).await?;
+        assert!(db.source_is_processed(&org, &source_id).await?);
+
+        let other_org = uniq("org-");
+        insert(&db, &other_org, "crawler", &source_id, hour).await?;
+        assert!(db.source_is_processed(&org, &source_id).await?);
+        let (next, _) = insert(&db, &org, "crawler", &source_id, hour).await?;
+        assert!(!db.source_is_processed(&org, &source_id).await?);
+        db.abandon_active_session(next).await?;
+        assert!(!db.source_is_processed(&org, &source_id).await?);
+        db.close_session(next).await?;
+        assert!(db.source_is_processed(&org, &source_id).await?);
         Ok::<(), Box<dyn std::error::Error>>(())
     })
 }

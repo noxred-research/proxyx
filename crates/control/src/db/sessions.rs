@@ -82,9 +82,8 @@ delegate! {
     /// The lifecycle of a session.
     pub async fn session_status(&self, session_id: Uuid) -> DbResult<Option<SessionStatusRow>>;
 
-    /// Whether any session of `(org, source_id)` is closed, meaning the
-    /// consumer has drained its captures.
-    pub async fn source_has_closed_session(&self, org_id: &str, source_id: &str) -> DbResult<bool>;
+    /// True for a nonempty `(org, source_id)` whose sessions are all closed.
+    pub async fn source_is_processed(&self, org_id: &str, source_id: &str) -> DbResult<bool>;
 
     /// Move an active session to `consuming` at once, dropping its references:
     /// its Redis key is gone, so it must not hold the active slot.

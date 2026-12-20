@@ -9,7 +9,7 @@
 //! proxyx mcp tools                        list every tool and why it is listed or not
 //! proxyx mcp audit [--verify] [--tail N]  show or verify the audit log
 //! proxyx mcp audit --summary              count the log's records, bytes and outcomes
-//! proxyx mcp audit-review PATH [--report] [--json]
+//! proxyx mcp audit-review PATH [--report] [--json | --markdown]
 //!                                         offline review of one local audit file or portable report
 //! ```
 
@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 use tokio::io::BufReader;
 use tokio_util::sync::CancellationToken;
 
+use crate::audit_review::Format;
 use crate::config::{Config, read_secret};
 use crate::server::Server;
 use crate::store::{Status, Store, change_view};
@@ -105,10 +106,33 @@ pub enum McpCommand {
         /// review) instead of a native audit log.
         #[arg(long)]
         report: bool,
-        /// Print one compact JSON object instead of text.
-        #[arg(long)]
-        json: bool,
+        #[command(flatten)]
+        format: ReviewFormat,
     },
+}
+
+/// Output of `audit-review`: text unless one of the two flags is given.
+#[derive(Args, Debug, Clone, Copy)]
+#[group(multiple = false)]
+pub struct ReviewFormat {
+    /// Print one compact JSON object instead of text.
+    #[arg(long)]
+    json: bool,
+    /// Print a fixed Markdown document of the same counts instead of text.
+    #[arg(long)]
+    markdown: bool,
+}
+
+impl ReviewFormat {
+    fn format(self) -> Format {
+        if self.json {
+            Format::Json
+        } else if self.markdown {
+            Format::Markdown
+        } else {
+            Format::Text
+        }
+    }
 }
 
 fn operator(by: Option<String>) -> String {
@@ -150,9 +174,11 @@ pub async fn run(args: McpArgs) -> anyhow::Result<()> {
     // Offline review must not load service configuration or credentials.
     let load = || Config::load(args.config.as_deref());
     match &args.command {
-        Some(McpCommand::AuditReview { path, report, json }) => {
-            audit_review_command(path, *report, *json)
-        }
+        Some(McpCommand::AuditReview {
+            path,
+            report,
+            format,
+        }) => audit_review_command(path, *report, format.format()),
         None => {
             let (config, path) = load()?;
             serve(config, path, &args).await
@@ -179,9 +205,9 @@ pub async fn run(args: McpArgs) -> anyhow::Result<()> {
 
 /// `proxyx mcp audit-review`: print the review, or fail with a fixed message that never quotes
 /// the path or the file.
-fn audit_review_command(path: &Path, report: bool, json: bool) -> anyhow::Result<()> {
+fn audit_review_command(path: &Path, report: bool, format: Format) -> anyhow::Result<()> {
     let text =
-        crate::audit_review::render(path, report, json).map_err(|message| anyhow!(message))?;
+        crate::audit_review::render(path, report, format).map_err(|message| anyhow!(message))?;
     let mut out = std::io::stdout().lock();
     out.write_all(text.as_bytes())
         .and_then(|()| out.write_all(b"\n"))

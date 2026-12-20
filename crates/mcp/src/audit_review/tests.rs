@@ -75,3 +75,59 @@ fn empty_input_is_not_an_empty_workload() -> Result<(), &'static str> {
     );
     Ok(())
 }
+
+#[test]
+fn report_read_uses_the_fixed_buffer_and_refuses_oversized_input() {
+    let dir = tempfile::tempdir().expect("dir");
+    let path = dir.path().join("report.json");
+    let mut buffer = [0; MAX_REPORT_BYTES];
+
+    std::fs::write(&path, SAMPLE).expect("write");
+    assert_eq!(
+        read_report(&path, &mut buffer).expect("read"),
+        SAMPLE.as_bytes()
+    );
+    std::fs::write(&path, vec![b' '; MAX_REPORT_BYTES]).expect("write");
+    assert_eq!(
+        read_report(&path, &mut buffer).expect("read").len(),
+        MAX_REPORT_BYTES
+    );
+    std::fs::write(&path, vec![b' '; MAX_REPORT_BYTES + 1]).expect("write");
+    assert!(read_report(&path, &mut buffer).is_err());
+    assert!(read_report(dir.path(), &mut buffer).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn report_read_refuses_a_final_symlink_to_a_valid_report() {
+    let dir = tempfile::tempdir().expect("dir");
+    let path = dir.path().join("report.json");
+    std::fs::write(&path, SAMPLE).expect("write");
+    let link = dir.path().join("latest.json");
+    std::os::unix::fs::symlink(&path, &link).expect("symlink");
+    let mut buffer = [0; MAX_REPORT_BYTES];
+    assert!(read_report(&path, &mut buffer).is_ok());
+    assert!(read_report(&link, &mut buffer).is_err());
+}
+
+#[test]
+fn markdown_is_the_fixed_document_for_each_basis() -> Result<(), &'static str> {
+    let counts = decode(SAMPLE.as_bytes())?;
+    let note = "Other includes every record outside the three named outcomes. Records are not unique calls.";
+    assert_eq!(
+        counts.markdown("Validated portable report. Source chain not checked."),
+        format!(
+            "# Audit review\n\nProduct: crawler\n\nInput: Validated portable report. Source chain not checked.\n\n| Measure | Count |\n| --- | ---: |\n| Records | 10 |\n| Bytes | 9100 |\n| OK | 1 |\n| Error | 2 |\n| Refused | 3 |\n| Other | 4 |\n\n{note}\n\nOrigin and completeness: unknown."
+        )
+    );
+    Ok(())
+}
+
+#[test]
+fn markdown_of_an_empty_workload_carries_the_empty_note() -> Result<(), &'static str> {
+    let empty = br#"{"schema_version":1,"product":"proxy","records":0,"bytes":0,"ok":0,"error":0,"refused":0,"other":0}"#;
+    let text = decode(empty)?.markdown("Verified local audit chain.");
+    assert!(text.contains("| Records | 0 |\n"));
+    assert!(text.contains("\n\nNo records. This does not establish workload success.\n\n"));
+    Ok(())
+}

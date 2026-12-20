@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 proxyx-control-graphql = { path = "../control-graphql" }
+proxyx-source = { path = "../source" }
 common = { path = "../session-common", package = "proxyx-session-common" }
 tokio.workspace = true
 tracing.workspace = true

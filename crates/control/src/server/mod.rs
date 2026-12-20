@@ -38,6 +38,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         move || health_store(state.clone())
     };
     Router::new()
+        .merge(source_route(state.source.clone()))
         .nest("/rpc", rpc_router)
         .route("/rpc/health", get(ready.clone()))
         .nest("/graphql", traffic_graphql::router(state.clone()))
@@ -52,6 +53,19 @@ pub fn router(state: Arc<AppState>) -> Router {
             limits::enforce,
         ))
         .layer(middleware::from_fn(request_metrics))
+}
+
+/// `GET /source`: where the corresponding source of this build is offered
+/// (AGPL-3.0 section 13). Open to anyone who can reach the API, like the health
+/// routes; the body holds the public URL, the version and the commit only.
+fn source_route(source: Arc<proxyx_source::Source>) -> Router {
+    Router::new().route(
+        "/source",
+        get(move || {
+            let body = source.as_ref().clone();
+            async move { axum::Json(body) }
+        }),
+    )
 }
 
 /// Count a request refused by [`limits`].
@@ -246,6 +260,43 @@ mod tests {
         stream.read_to_string(&mut response).await.unwrap();
         server.abort();
         response.lines().next().unwrap().to_owned()
+    }
+
+    #[tokio::test]
+    async fn source_route_serves_the_configured_source_without_credentials() {
+        use tower::ServiceExt as _;
+        let source = proxyx_source::Source::new(Some("https://git.example.org/fork")).unwrap();
+        let app = source_route(Arc::new(source));
+
+        let request = |method: &str| {
+            axum::http::Request::builder()
+                .method(method)
+                .uri("/source")
+                .body(axum::body::Body::empty())
+                .unwrap()
+        };
+        let response = app.clone().oneshot(request("GET")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()["content-type"],
+            "application/json",
+            "JSON document"
+        );
+        let body = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(json["source_url"], "https://git.example.org/fork");
+        assert_eq!(json["version"], env!("CARGO_PKG_VERSION"));
+        assert!(!json["commit"].as_str().unwrap().is_empty());
+        assert_eq!(
+            json.as_object().unwrap().len(),
+            4,
+            "no other fields: {json}"
+        );
+
+        let response = app.oneshot(request("POST")).await.unwrap();
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
     }
 
     #[tokio::test]

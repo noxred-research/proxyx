@@ -48,7 +48,9 @@ RETIRED = {
 }
 TICKET = re.compile(r"\b(?:SCN|INFRA|P-INFRA|SRE|DEV|REC)-\d{2,5}\b")
 # Citations of internal design records and review findings (record or finding id + number).
-CITATION = re.compile(r"\b(?:ADR|BO|CR|AR-S|W5|D-OBS|D-R|D-W|D-S|D-API|D2-API)-\d{1,4}\b")
+CITATION = re.compile(
+    r"\b(?:(?:ADR|BO|CR|AR-S|W5|D-OBS|D-R|D-W|D-S|D-API|D2-API)-\d{1,4}|Plan[ \t]+\d{2}|proxyx[-]internal)\b"
+)
 WORD = re.compile(r"[A-Za-z0-9]+")
 CAMEL = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
 SKIP_SUFFIXES = {".png", ".jpg", ".ico", ".der", ".woff", ".woff2", ".gz", ".zip"}

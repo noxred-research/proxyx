@@ -24,7 +24,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::Context as _;
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory as _, FromArgMatches as _, Parser, Subcommand};
 use proxyx_control::cli::{ControlArgs, MigrateTarget};
 use proxyx_pool::cli::Role;
 
@@ -118,7 +118,13 @@ enum Migrate {
 }
 
 fn main() -> anyhow::Result<ExitCode> {
-    let cli = Cli::parse();
+    // `--version` names where the source of this build is offered (AGPL-3.0 section 13).
+    // clap keeps the text for the process lifetime, so the one string is leaked once.
+    let source = proxyx_source::Source::from_env().context("invalid PROXYX_SOURCE_URL")?;
+    let matches = Cli::command()
+        .long_version(&*Box::leak(source.long_version().into_boxed_str()))
+        .get_matches();
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
     if let Command::Limiter { addr } = &cli.command {
         // Thread per connection; no async runtime.
         proxyx_limiter_server::run(addr).with_context(|| format!("limiter on {addr}"))?;

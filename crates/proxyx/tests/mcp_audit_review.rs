@@ -103,3 +103,104 @@ fn mcp_audit_review_failures_do_not_quote_the_input() {
     }
     assert!(!missing.exists());
 }
+
+#[cfg(unix)]
+#[test]
+fn mcp_audit_review_refuses_a_final_symlink_like_the_standalone_command() {
+    let dir = scratch();
+    let dir = dir.path();
+    let report = dir.join("report.json");
+    std::fs::write(
+        &report,
+        json!({
+            "schema_version": 1, "product": "proxy", "records": 1, "bytes": 10,
+            "ok": 1, "error": 0, "refused": 0, "other": 0,
+        })
+        .to_string(),
+    )
+    .unwrap();
+    // an empty log is a valid, verifying log
+    let log = dir.join("audit.jsonl");
+    std::fs::write(&log, "").unwrap();
+    let report_link = dir.join("report-link.json");
+    let log_link = dir.join(format!("{SENTINEL}-log-link"));
+    std::os::unix::fs::symlink(&report, &report_link).unwrap();
+    std::os::unix::fs::symlink(&log, &log_link).unwrap();
+    let (review, flag_report) = (OsStr::new("audit-review"), OsStr::new("--report"));
+
+    assert!(proxyx(dir, &[review, log.as_os_str()]).status.success());
+    assert!(
+        proxyx(dir, &[review, report.as_os_str(), flag_report])
+            .status
+            .success()
+    );
+    for args in [
+        vec![review, log_link.as_os_str()],
+        vec![review, report_link.as_os_str(), flag_report],
+    ] {
+        let output = proxyx(dir, &args);
+        assert!(!output.status.success(), "{args:?}");
+        assert!(output.stdout.is_empty(), "no output on failure");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!stderr.is_empty());
+        assert!(!stderr.contains(SENTINEL), "{stderr}");
+    }
+}
+
+#[test]
+fn mcp_audit_review_markdown_matches_the_standalone_document() {
+    let dir = scratch();
+    let dir = dir.path();
+    let report = dir.join("report.json");
+    std::fs::write(
+        &report,
+        json!({
+            "schema_version": 1, "product": "browser", "records": 5, "bytes": 640,
+            "ok": 3, "error": 1, "refused": 1, "other": 0,
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let log = dir.join("audit.jsonl");
+    std::fs::write(&log, "").unwrap();
+    let (review, flag_report, flag_markdown) = (
+        OsStr::new("audit-review"),
+        OsStr::new("--report"),
+        OsStr::new("--markdown"),
+    );
+
+    let output = proxyx(
+        dir,
+        &[review, report.as_os_str(), flag_report, flag_markdown],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "# Audit review\n\nProduct: browser\n\nInput: Validated portable report. Source chain not checked.\n\n| Measure | Count |\n| --- | ---: |\n| Records | 5 |\n| Bytes | 640 |\n| OK | 3 |\n| Error | 1 |\n| Refused | 1 |\n| Other | 0 |\n\nOther includes every record outside the three named outcomes. Records are not unique calls.\n\nOrigin and completeness: unknown.\n"
+    );
+
+    let output = proxyx(dir, &[review, log.as_os_str(), flag_markdown]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        stdout.starts_with(
+            "# Audit review\n\nProduct: proxy\n\nInput: Verified local audit chain.\n"
+        )
+    );
+    assert!(stdout.contains("\n\nNo records. This does not establish workload success.\n\n"));
+    assert!(stdout.ends_with("unknown.\n") && !stdout.ends_with("\n\n"));
+
+    let output = proxyx(
+        dir,
+        &[
+            review,
+            report.as_os_str(),
+            flag_report,
+            flag_markdown,
+            OsStr::new("--json"),
+        ],
+    );
+    assert_eq!(output.status.code(), Some(2), "{output:?}");
+    assert!(output.stdout.is_empty());
+}

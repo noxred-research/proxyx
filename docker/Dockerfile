@@ -5,6 +5,9 @@
 #
 #   docker build -f docker/Dockerfile -t proxyx:dev .
 #
+# Pass the commit so `--version` and the control API's `GET /source` report it (the build
+# context has no .git): --build-arg PROXYX_BUILD_COMMIT=$(git rev-parse HEAD)
+#
 # Select a role with the command, for example `proxyx gateway` or `proxyx-intercept`.
 
 # Base images are pinned by manifest-list digest; Dependabot proposes the digests (.github/dependabot.yml).
@@ -22,6 +25,7 @@ WORKDIR /src
 COPY rust-toolchain.toml Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY vendor ./vendor
+ARG PROXYX_BUILD_COMMIT=
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target \

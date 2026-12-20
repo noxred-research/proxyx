@@ -41,17 +41,21 @@ Test only against local services and systems you own. See [Responsible use](READ
 - **Native build dependencies.** CMake, Clang, `perl`, `pkg-config` and the OpenSSL development headers. BoringSSL (session proxy) and librdkafka (control plane) build from source. The protobuf compiler is vendored.
 - **Build.** `cargo build --workspace`.
 - **Datastores for tests.** Many tests need a real PostgreSQL and a Redis-compatible server on loopback. Set `PROXYX_TEST_DATABASE_URL` (for example `postgres://proxyx:proxyx@127.0.0.1:5432/proxyx_test`) and `PROXYX_TEST_REDIS_URL` (for example `redis://127.0.0.1:6379`). Tests that need them print `SKIP` and pass when the variables are unset, so a green run without them proves less than a run with them. Use a disposable Redis: tests write and delete keys.
+- **Redis slot checks.** Run `bash ci/check-cluster-slots.sh` with Docker. It starts an empty, single-node Valkey cluster on a random loopback port, runs the storage lifecycle test and removes the container. The test checks partition and organization keys separately with `CLUSTER KEYSLOT`. It does not certify multi-node routing or failover. Never point `PROXYX_TEST_CLUSTER_URL` at a shared instance.
 - **Whole stack.** `docker compose -f docker/docker-compose.yml up -d --build --wait` starts every role against local datastores.
 
 ## Checks to run before opening a pull request
 
 ```
+ci/workspace-members.sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --no-fail-fast
 python3 ci/lint-provenance.py
 cargo deny --locked check licenses advisories bans sources
 ```
+
+`ci/workspace-members.sh` requires Bash, Cargo and `jq`. Keep its reviewed directory list and the workspace manifest in sync when adding, moving or removing a crate. The check compares on-disk manifests and Cargo's offline package metadata, including implicit workspace members.
 
 Use `cargo test`, not `cargo nextest`: the PostgreSQL- and Redis-backed suites serialize their tests inside one test binary. `ci/lint-provenance.py` is the public-tree hygiene gate. Besides retired identifiers and internal ticket or design-record citations, it rejects names of third-party products, services and vendors, absolute developer paths and the privileged fork pull-request trigger. A line marked `wire-compat` (an exact string an external service or client needs) or `detection-data` (a string matched on target sites) may keep a vendor name; dependency manifests, imports and license notices are exempt.
 

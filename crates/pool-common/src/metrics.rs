@@ -613,7 +613,9 @@ mod tests {
             "METRICS.md and the registry differ (name or labels)"
         );
         for (name, labels) in &registered {
-            for forbidden in ["org", "host", "ip", "target", "session", "url"] {
+            for forbidden in [
+                "org", "user", "host", "ip", "address", "target", "session", "url", "client", "id",
+            ] {
                 assert!(!labels.contains(forbidden), "{name} has label {forbidden}");
             }
         }

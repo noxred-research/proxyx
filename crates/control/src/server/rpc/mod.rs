@@ -98,6 +98,8 @@ pub struct AppState {
     pub view_store: Arc<crate::view_store::ViewStore>,
     /// API keys of `auth_mode = "keys"`.
     pub keys: crate::keys::KeyStore,
+    /// Where the source of this build is offered, for `GET /source`.
+    pub source: Arc<proxyx_source::Source>,
 }
 
 #[derive(Deserialize)]
@@ -930,8 +932,7 @@ struct ProcessedResponse {
     all_processed: bool,
 }
 
-/// Returns whether the consumer has finished draining requests for a
-/// source_id. Reads `session_lifecycle` in Postgres.
+/// Check every session sharing this source ID within the authorized organization.
 async fn get_processed(
     State(state): State<Arc<AppState>>,
     Extension(principal): Extension<ServicePrincipal>,
@@ -942,7 +943,7 @@ async fn get_processed(
         .map_err(|_| AppError::forbidden("service principal cannot access requested org"))?;
     let all_processed = state
         .db
-        .source_has_closed_session(&org_id, &q.source_id)
+        .source_is_processed(&org_id, &q.source_id)
         .await
         .map_err(AppError::internal)?;
     Ok(Json(ProcessedResponse { all_processed }))

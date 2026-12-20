@@ -286,6 +286,6 @@ If ProxyX saves you time, a star helps others find it.
 
 ## License
 
-ProxyX is licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). If you run a modified version as a network service, the license requires you to offer its source to the users of that service. Third-party material is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+ProxyX is licensed under the [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`). If you run a modified version as a network service, the license requires you to offer its source to the users of that service: set `PROXYX_SOURCE_URL` to the location of your fork, and `proxyx --version`, `proxyx-intercept --version` and the control API's `GET /source` report it ([configuration](docs/configuration.md#source-url)). Third-party material is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ProxyX is built and intended for authorized security research and testing only (see [Responsible use and security](#responsible-use-and-security)); this is a project policy and does not change the license.

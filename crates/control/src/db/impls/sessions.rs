@@ -73,21 +73,28 @@ pub(crate) async fn session_status(
     .await
 }
 
-pub(crate) async fn source_has_closed_session(
+pub(crate) async fn source_is_processed(
     pool: &d::Pool,
     org_id: &str,
     source_id: &str,
 ) -> DbResult<bool> {
-    let n: i64 = sqlx::query_scalar(d::sql!(
-        "SELECT count(*) FROM (
-             SELECT 1 FROM session_lifecycle
-             WHERE org_id = ? AND source_id = ? AND state = 'closed' LIMIT 1) closed"
+    // Both predicates must see the same snapshot, even as new sessions open.
+    let complete: Option<i32> = sqlx::query_scalar(d::sql!(
+        "SELECT 1 FROM session_lifecycle
+         WHERE org_id = ? AND source_id = ? AND state = 'closed'
+           AND NOT EXISTS (
+               SELECT 1 FROM session_lifecycle
+               WHERE org_id = ? AND source_id = ? AND state <> 'closed'
+           )
+         LIMIT 1"
     ))
     .bind(org_id)
     .bind(source_id)
-    .fetch_one(pool)
+    .bind(org_id)
+    .bind(source_id)
+    .fetch_optional(pool)
     .await?;
-    Ok(n > 0)
+    Ok(complete.is_some())
 }
 
 pub(crate) async fn abandon_active_session(pool: &d::Pool, session_id: Uuid) -> DbResult<()> {

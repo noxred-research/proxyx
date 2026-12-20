@@ -345,3 +345,83 @@ fn summary_reads_only_the_size_it_started_with() {
     assert!(after.bytes.file > before.bytes.file);
     assert!(after.integrity.verified);
 }
+
+#[cfg(unix)]
+#[test]
+fn verify_and_summary_refuse_a_final_symlink_to_a_valid_log() {
+    let path = temp("summary-link");
+    let caller = caller();
+    let audit = Audit::open(&path, None).expect("open");
+    write_entry(&audit, &caller, Phase::Result, "ok", Some(1));
+    write_entry(&audit, &caller, Phase::Result, "error", Some(1));
+    let direct = summarize(&path).expect("summary");
+    assert_eq!((direct.records, direct.integrity.verified), (2, true));
+    let verified = verify(&path).expect("verify");
+    assert_eq!((verified.entries, verified.broken), (2, None));
+
+    let link = path.with_file_name("latest.jsonl");
+    std::os::unix::fs::symlink(&path, &link).expect("symlink");
+    assert_eq!(
+        summarize(&link).expect_err("summary of a link").kind(),
+        io::ErrorKind::InvalidInput
+    );
+    assert_eq!(
+        verify(&link).expect_err("verify of a link").kind(),
+        io::ErrorKind::InvalidInput
+    );
+    // the log behind the link is unchanged and still verifies by its own name
+    assert_eq!(summarize(&path).expect("summary").records, 2);
+}
+
+#[cfg(unix)]
+#[test]
+fn verify_and_summary_refuse_a_directory_and_a_pipe_without_blocking() {
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let path = temp("summary-special");
+    let dir = path.parent().expect("dir").to_path_buf();
+    let fifo = dir.join("pipe.jsonl");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&fifo)
+        .status()
+        .expect("mkfifo");
+    assert!(made.success());
+    for target in [dir, fifo] {
+        let (sender, receiver) = mpsc::channel();
+        // a regression would block in `open`; the thread is left behind and the test fails
+        std::thread::spawn(move || {
+            let kinds = (
+                summarize(&target).err().map(|error| error.kind()),
+                verify(&target).err().map(|error| error.kind()),
+            );
+            let _ = sender.send(kinds);
+        });
+        let kinds = receiver
+            .recv_timeout(Duration::from_secs(10))
+            .expect("an offline read of a special file must not block");
+        assert_eq!(
+            kinds,
+            (
+                Some(io::ErrorKind::InvalidInput),
+                Some(io::ErrorKind::InvalidInput)
+            )
+        );
+    }
+}
+
+#[test]
+fn verify_keeps_reporting_a_broken_chain_as_a_verdict() {
+    let path = temp("verify-broken");
+    let caller = caller();
+    let audit = Audit::open(&path, None).expect("open");
+    for _ in 0..3 {
+        write_entry(&audit, &caller, Phase::Result, "ok", Some(1));
+    }
+    let text = std::fs::read_to_string(&path).expect("read");
+    let lines: Vec<&str> = text.lines().collect();
+    std::fs::write(&path, format!("{}\n{}\n", lines[0], lines[2])).expect("drop a line");
+    let verdict = verify(&path).expect("verify");
+    assert_eq!(verdict.entries, 1);
+    assert_eq!(verdict.broken.map(|(line, _)| line), Some(2));
+}
