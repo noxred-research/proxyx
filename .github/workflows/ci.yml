@@ -258,6 +258,8 @@ jobs:
       # tests inside one test binary, which nextest's process per test would defeat.
       - name: Unit and integration tests (real Postgres and Valkey)
         run: cargo test --locked --workspace --no-fail-fast
+      - name: Check storage script slots on a disposable Valkey cluster
+        run: bash ci/check-cluster-slots.sh
 
   # The services of docs/backends.md, one throwaway container each with its data in tmpfs
   # (ci/backends-up.sh): two S3-API stores (RustFS and MinIO), ClickHouse, OpenSearch, Elasticsearch, Kafka, RabbitMQ
