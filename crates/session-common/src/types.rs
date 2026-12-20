@@ -113,9 +113,8 @@ pub struct CreateSessionResponse {
 }
 
 /// Session configuration stored as a plain Redis STRING.
-/// Key format: `proxyx:session:{session_id}:data`
+/// Key format: `<redis_key_prefix>:session:<session_id>:data` (default prefix `proxyx`).
 /// Value: JSON-serialized `SessionConfig`.
-/// The sequence counter lives at a separate key (`proxyx:session:{session_id}:seq`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionConfig {
     pub session_id: SessionId,

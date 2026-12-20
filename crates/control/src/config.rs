@@ -409,7 +409,7 @@ pub struct ControlConfig {
     /// `secret_access_key = ...` and optionally `session_token = ...` lines.
     /// Unset: the AWS environment and profile chain. Never put keys in the
     /// configuration itself.
-    /// Env: `PROXYX_CONTROL_TRAFFIC_VIEWS_S3_STANDALONE_FILE`.
+    /// Env: `PROXYX_CONTROL_TRAFFIC_VIEWS_S3_CREDENTIALS_FILE`.
     #[serde(default)]
     pub traffic_views_s3_credentials_file: Option<PathBuf>,
 
