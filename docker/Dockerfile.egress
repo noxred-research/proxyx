@@ -14,9 +14,9 @@
 # (Compose: `sysctls: ["net.ipv4.conf.all.src_valid_mark=1"]`).
 
 # Base images are pinned by manifest-list digest; Dependabot proposes the digests (.github/dependabot.yml).
-FROM tailscale/tailscale:v1.106.5@sha256:9119cc18a8d35d208f30dab95072c4311516c05f2419bc58b6f380008d10b387 AS tailscale
+FROM tailscale/tailscale:v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45 AS tailscale
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates iproute2 iptables iputils-ping microsocks openresolv openvpn procps wireguard-tools \
