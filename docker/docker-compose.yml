@@ -184,7 +184,7 @@ services:
   # Optional captures-log broker (profile `kafka`): a single KRaft node, plaintext, development only.
   kafka:
     profiles: ["kafka"]
-    image: apache/kafka:4.3.1
+    image: apache/kafka:4.4.0
     environment:
       KAFKA_NODE_ID: "1"
       KAFKA_PROCESS_ROLES: broker,controller
