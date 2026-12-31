@@ -13,7 +13,7 @@
 # Base images are pinned by manifest-list digest; Dependabot proposes the digests (.github/dependabot.yml).
 # The builder tag matches rust-toolchain.toml: cargo installs the version that file names, so
 # change the file and the tag together.
-FROM rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS builder
+FROM rust:1.100.1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS builder
 # cmake, clang and perl build BoringSSL (the session proxy's upstream TLS stack);
 # librdkafka needs libssl-dev, libsasl2-dev and zlib; protoc is vendored by the workspace.
 RUN apt-get update \
@@ -33,7 +33,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && install -D -m 0755 target/release/proxyx /out/proxyx \
     && install -D -m 0755 target/release/proxyx-intercept /out/proxyx-intercept
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS runtime
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS runtime
 # openssl and curl are used by the dev compose stack (CA generation, health checks);
 # libssl3 is linked by the control plane's Kafka client.
 RUN apt-get update \
